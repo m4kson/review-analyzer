@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p>Приложение для анализа процесса проверки кода запущено.</p>
+  <nav aria-label="Сервисные ссылки">
+    <a href="{{ url_for('health') }}">Проверить состояние API</a>
+    <a href="{{ docs_url }}">Документация API</a>
+  </nav>
+{% endblock %}

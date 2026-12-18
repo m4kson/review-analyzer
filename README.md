@@ -57,6 +57,10 @@ curl -i http://127.0.0.1:8000/
 
 Первая ревизия `0001_snapshots` создаёт семь таблиц снимков, два домена,
 ограничения и индексы по [физической схеме MVP 2.0](docs/architecture/database_schema.md).
+Ревизия `0002_frt` добавляет восемь таблиц из разделов D и E для версий
+методики и профиля, запусков, отбора PR, результата FRT, наблюдений и связей
+с событиями. Она создаёт демонстрационную версию профиля для исходного FRT.
+Веса, нормализация и индексы в эту ревизию не входят.
 Служебная таблица `alembic_version` хранит применённую ревизию.
 Полный проект `docs/architecture/database_schema.sql` отдельно выполнять не нужно.
 
@@ -71,9 +75,9 @@ uv run --locked python -m alembic check
 `heads` показывает последнюю ревизию в исходниках, `upgrade head` применяет
 не выполненные ранее миграции к выбранной базе, а `check` проверяет наличие
 изменений, которые Alembic обнаруживает при сравнении схемы БД и моделей ORM.
-Применение, откат до `base`, повторное применение и `check` проверены
-на отдельной чистой PostgreSQL 16.16. Команда `downgrade base` удаляет таблицы
-этой ревизии вместе с данными, поэтому в тестах выполняется только
+Для обеих ревизий применение, откат до `base`, повторное применение и `check`
+проверены на отдельной чистой PostgreSQL 16. Команда `downgrade base` удаляет
+таблицы обеих ревизий вместе с данными, поэтому в тестах выполняется только
 на автоматически созданной временной базе.
 
 Для остановки Uvicorn нажмите Ctrl+C. Для остановки контейнера выполните
@@ -83,9 +87,51 @@ uv run --locked python -m alembic check
 docker compose --env-file .env.example down
 ```
 
+## Расчёт FRT по готовому снимку
+
+При запущенной БД после `alembic upgrade head` откройте `uv run --locked python`
+из `backend/`. Передайте ID, полученный при сохранении снимка через
+`SnapshotService.save()`. В примере используется демонстрационная версия профиля.
+
+```python
+from app.db.connection import get_engine
+from app.services.calculations import CalculationService
+
+service = CalculationService(get_engine())
+snapshot_id = int(input("ID готового снимка > "))
+profile_version_id = service.default_profile_version_id()
+run_id = service.run_frt(snapshot_id, profile_version_id)
+result = service.get(run_id)
+metric = result.metric
+print(run_id, metric.raw_value, metric.raw_reason, metric.coverage_used, metric.coverage_total)
+for number, pr in result.prs.items():
+    print(number, pr.observation.observed_value, pr.observation.reason_code)
+    for evidence in pr.events:
+        print(evidence.event.id, evidence.link.role, evidence.link.reason_code)
+```
+
+Каждый вызов `run_frt` создаёт отдельный расчёт. Метод `get` читает сохранённые
+результаты по ID без обращения к GitHub и возвращает `None` для неизвестного
+или незавершённого расчёта.
+
+Демонстрационный профиль `frt-v1` включает черновики, общие и построчные
+комментарии и опубликованные ревью. Он исключает автора PR и ботов.
+Для каждого разрешённого типа действий источник должен иметь статус
+`complete` за интервал от создания до первого ответа либо до конца наблюдения,
+если ответа нет. Неизвестный участник или момент публикации, способный
+изменить первый отклик, делает интервал неопределённым. Ответ в момент
+создания даёт измеренный ноль. Начало интервала берётся из
+`snapshot_prs.pr_created_at`. При наличии соответствующего события создания
+оно также сохраняется в основаниях.
+
+Итог — медиана измеренных интервалов в секундах. PR без отклика остаются
+в знаменателе охвата, старая история очереди исключается. Если нет измерений,
+`raw_value` равен `NULL` с причиной в `raw_reason`. При неизвестном размере
+когорты `coverage_total` равен `NULL`.
+
 ## Проверки
 
-В каталоге `backend/` выполните проверки Ruff, тесты приложения и проверки входных данных снимка.
+В каталоге `backend/` выполните проверки Ruff, тесты приложения, входных данных снимка и расчёта FRT.
 
 ```sh
 uv sync --locked
@@ -112,11 +158,15 @@ uv run --locked python -m pytest
 из другого снимка и удаляют временную базу после тестирования.
 Основная база `review_analyzer` при этом не изменяется.
 
-Для полного набора тестов с PostgreSQL, включая сервис снимков, в каталоге `backend/`:
+Для полного прогона с PostgreSQL из корня проекта выполните следующую команду.
 
 ```sh
-RUN_POSTGRES_TESTS=1 uv run --locked python -m pytest
+docker compose --env-file .env.example up -d --wait postgres && (cd backend && RUN_POSTGRES_TESTS=1 uv run --locked python -m pytest -v --tb=short)
 ```
+
+Проверки FRT в `tests/test_frt.py` и `tests/integration/test_frt_service.py`
+охватывают отбор событий, точность медианы, пропуски, версии профиля,
+чтение оснований и откат при сбое записи связей.
 
 Тесты сервиса в `tests/integration/test_snapshot_service.py` используют отдельную
 временную БД и небольшие наборы из `tests/fixtures/snapshots.py`. Они проверяют

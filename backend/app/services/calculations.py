@@ -15,6 +15,8 @@ from app.db.models import (
     ObservationEventLink,
     PREvent,
     ProfileVersion,
+    Snapshot,
+    SnapshotPR,
 )
 from app.services.metrics.frt import FRT, METHODOLOGY, Rules, calculate_frt
 from app.services.snapshots import SnapshotHistory, SnapshotService
@@ -33,6 +35,7 @@ class PRResult:
     selection: CalculationPR
     observation: MetricObservation
     events: list[LinkedEvent] = field(default_factory=list)
+    title: str | None = None
 
 
 @dataclass
@@ -40,6 +43,8 @@ class Calculation:
     run: AnalysisRun
     metric: MetricResult
     prs: dict[int, PRResult]
+    snapshot: Snapshot
+    profile: ProfileVersion
 
 
 def _store(
@@ -120,6 +125,30 @@ class CalculationService:
         self._snapshots = SnapshotService(engine)
         self._sessions = sessionmaker(engine)
 
+    def list_frt_profiles(self) -> list[ProfileVersion]:
+        """Only published versions supported by the current FRT calculator."""
+        with self._sessions() as session:
+            versions = session.scalars(
+                select(ProfileVersion)
+                .where(
+                    ProfileVersion.status == "published",
+                    ProfileVersion.methodology_version == METHODOLOGY,
+                )
+                .order_by(
+                    ProfileVersion.display_name,
+                    ProfileVersion.version_number.desc(),
+                    ProfileVersion.id,
+                )
+            )
+            available = []
+            for version in versions:
+                try:
+                    Rules.from_profile(version)
+                except ValueError:
+                    continue
+                available.append(version)
+            return available
+
     def default_profile_version_id(self) -> int:
         """The demonstration version installed by migration 0002_frt."""
         with self._sessions() as session:
@@ -163,22 +192,37 @@ class CalculationService:
     def get(self, run_id: int) -> Calculation | None:
         """Read a successful FRT run without re-evaluating the profile or events."""
         with self._sessions() as session:
-            run = session.get(AnalysisRun, run_id)
-            if run is None or run.status != "succeeded":
+            row = session.execute(
+                select(AnalysisRun, MetricResult, Snapshot, ProfileVersion)
+                .select_from(AnalysisRun)
+                .join(MetricResult)
+                .join(Snapshot, AnalysisRun.snapshot_id == Snapshot.id)
+                .join(
+                    ProfileVersion, AnalysisRun.profile_version_id == ProfileVersion.id
+                )
+                .where(
+                    AnalysisRun.id == run_id,
+                    AnalysisRun.status == "succeeded",
+                    MetricResult.metric_code == "FRT",
+                )
+            ).one_or_none()
+            if row is None:
                 return None
-            metric = session.get(MetricResult, (run_id, "FRT"))
-            if metric is None:
-                return None
+            run, metric, snapshot, profile = row
             rows = session.execute(
-                select(CalculationPR, MetricObservation)
+                select(CalculationPR, MetricObservation, SnapshotPR.title)
+                .select_from(CalculationPR)
                 .join(MetricObservation)
+                .join_from(CalculationPR, SnapshotPR)
                 .where(
                     CalculationPR.run_id == run_id,
                     MetricObservation.metric_code == "FRT",
                 )
                 .order_by(CalculationPR.pr_number)
             )
-            prs = {pr.pr_number: PRResult(pr, obs) for pr, obs in rows}
+            prs = {
+                pr.pr_number: PRResult(pr, obs, title=title) for pr, obs, title in rows
+            }
             events = session.execute(
                 select(ObservationEventLink, PREvent)
                 .join(PREvent)
@@ -198,4 +242,4 @@ class CalculationService:
             )
             for link, event in events:
                 prs[link.pr_number].events.append(LinkedEvent(link, event))
-            return Calculation(run, metric, prs)
+            return Calculation(run, metric, prs, snapshot, profile)

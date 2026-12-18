@@ -3,12 +3,41 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ title }}</title>
+    <title>{% block title %}{{ title }}{% endblock %} · Ревью</title>
     <link rel="stylesheet" href="{{ url_for('static', path='css/main.css') }}">
+    <script defer src="{{ url_for('static', path='vendor/htmx.min.js') }}"></script>
+    <script defer src="{{ url_for('static', path='js/panels.js') }}"></script>
   </head>
   <body>
-    <main>
-      {% block content %}{% endblock %}
-    </main>
+    {% from "partials/icons.html" import icon %}
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('home') }}">
+        <span>{{ icon('branch') }}</span> Ревью <small>2.0</small>
+      </a>
+      <nav aria-label="Рабочая область">
+        <p>Рабочая область</p>
+        <a href="{{ url_for('new_calculation') }}" {% if request.url.path.endswith('/new') %}aria-current="page"{% endif %}>
+          {{ icon('sliders') }} Новый расчёт
+        </a>
+        {% if result is defined %}
+          <a href="{{ url_for('calculation', run_id=result.run.id) }}" aria-current="page">{{ icon('chart') }} Метрики</a>
+        {% endif %}
+      </nav>
+    </aside>
+    <div class="workspace">
+      <header class="context">
+        {{ icon('folder') }}
+        {% if result is defined %}
+          <strong>{{ result.snapshot.repository_full_name }}</strong>
+          <span class="chip">{{ result.snapshot.target_branch }}</span>
+          <span>{{ result.snapshot.period_from.strftime('%d.%m.%Y') }} — {{ result.snapshot.period_to.strftime('%d.%m.%Y') }}</span>
+        {% else %}
+          <strong>Параметры анализа</strong>
+        {% endif %}
+      </header>
+      <main>
+        {% block content %}{% endblock %}
+      </main>
+    </div>
   </body>
 </html>

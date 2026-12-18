@@ -1,0 +1,6 @@
+{% macro coverage(metric) -%}
+  {% if metric.coverage_total is none %}{{ metric.coverage_used }} PR · {{ metric.coverage_reason|reason }}{% else %}{{ metric.coverage_used }} из {{ metric.coverage_total }} PR{% endif %}
+{%- endmacro %}
+{% macro value(seconds, code) -%}
+  {% if seconds is none %}<span class="missing">— {{ code|reason }}</span>{% else %}{{ seconds|duration }}{% endif %}
+{%- endmacro %}

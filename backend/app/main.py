@@ -1,15 +1,13 @@
-from pathlib import Path
-
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
-FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
+from app.routes.calculations import router as calculations_router
+from app.views import FRONTEND_DIR, templates
 
 app = FastAPI(title="Review Analyzer")
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR / "static"), name="static")
-templates = Jinja2Templates(directory=FRONTEND_DIR / "templates")
+app.include_router(calculations_router)
 
 
 @app.get("/health")

@@ -1,0 +1,25 @@
+{% from "partials/icons.html" import icon %}
+{% from "partials/values.html" import value %}
+{% set back = url_for('frt_details', run_id=result.run.id) %}
+<header class="panel-top">
+  <a class="back" data-close href="{{ back }}#pr-{{ card.pr_number }}">{{ icon('arrow') }} Назад к FRT</a>
+  <a class="close" data-close href="{{ back }}#pr-{{ card.pr_number }}" aria-label="Закрыть панель PR">{{ icon('close') }}</a>
+</header>
+<div class="panel-content">
+  <span class="section-label">{{ result.snapshot.repository_full_name }} · {{ result.snapshot.target_branch }}</span>
+  <h2 id="pr-title">PR #{{ card.pr_number }}{% if card.title %} · {{ card.title }}{% endif %}</h2>
+  <div class="formula">{{ icon('clock') }} FRT {{ value(pr.observation.observed_value, pr.observation.reason_code) }}</div>
+  <h3>Хронология PR <small>UTC</small></h3>
+  <ol class="timeline">
+    {% for event in events %}
+      <li class="{{ event.role or 'other' }}" {% if event.event_id %}id="event-{{ event.event_id }}"{% endif %}>
+        {% if event.at %}<time datetime="{{ event.at.isoformat() }}">{{ event.at|instant }}</time>{% else %}<span>Время неизвестно</span>{% endif %}
+        <h4>{{ event.title }} <span>· {{ event.actor }}</span></h4>
+        {% if event.body %}<p class="comment">{{ event.body }}</p>{% endif %}
+        {% if event.note %}<p class="note">{% if event.role == 'first_response' %}{{ icon('check') }}{% endif %}{{ event.note }}</p>{% endif %}
+      </li>
+    {% else %}
+      <li>В снимке нет событий этого PR.</li>
+    {% endfor %}
+  </ol>
+</div>

@@ -19,4 +19,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
+      - run: docker compose --env-file .env.example up -d --wait postgres
+        working-directory: .
       - run: uv run --locked python -m pytest
+        env:
+          RUN_POSTGRES_TESTS: "1"

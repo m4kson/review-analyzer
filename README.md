@@ -85,7 +85,7 @@ docker compose --env-file .env.example down
 
 ## Проверки
 
-В каталоге `backend/` выполните проверки Ruff и тесты приложения.
+В каталоге `backend/` выполните проверки Ruff, тесты приложения и проверки входных данных снимка.
 
 ```sh
 uv sync --locked
@@ -96,7 +96,7 @@ uv run --locked python -m pytest
 
 Тесты приложения обращаются к FastAPI через TestClient и проверяют
 `/health`, рендер шаблона и доступность CSS. Без `RUN_POSTGRES_TESTS=1`
-четыре интеграционных теста PostgreSQL пропускаются.
+интеграционные тесты PostgreSQL пропускаются.
 
 При запущенном локальном PostgreSQL, из корня проекта, можно выполнить
 проверки миграции и записи данных:
@@ -112,11 +112,16 @@ uv run --locked python -m pytest
 из другого снимка и удаляют временную базу после тестирования.
 Основная база `review_analyzer` при этом не изменяется.
 
-Для полного набора тестов с PostgreSQL в каталоге `backend/`:
+Для полного набора тестов с PostgreSQL, включая сервис снимков, в каталоге `backend/`:
 
 ```sh
 RUN_POSTGRES_TESTS=1 uv run --locked python -m pytest
 ```
+
+Тесты сервиса в `tests/integration/test_snapshot_service.py` используют отдельную
+временную БД и небольшие наборы из `tests/fixtures/snapshots.py`. Они проверяют
+в том числе пустой период, неполные источники, порядок событий, изоляцию снимков
+и откат после ошибки записи. Обращения к GitHub для этого не нужны.
 
 GitHub Actions запускает текущий сервис PostgreSQL через Docker Compose,
 а затем pytest с этой переменной окружения.

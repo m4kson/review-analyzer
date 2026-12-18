@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "partials/values.html" import value, coverage %}
+{% block title %}Метрики · Расчёт №{{ result.run.id }}{% endblock %}
+{% block content %}
+  {% set metric = result.metric %}
+  <h1>Метрики</h1>
+  <p class="lead">Расчёт №{{ result.run.id }} · Снимок №{{ result.run.snapshot_id }}</p>
+  <dl class="card facts">
+    <div><dt>Срез, UTC</dt><dd>{{ result.snapshot.cutoff_at|instant }}</dd></div>
+    <div><dt>Профиль оценки</dt><dd>{{ result.profile.display_name }} · v{{ result.profile.version_number }}</dd></div>
+    <div><dt>Версия алгоритма</dt><dd>{{ result.run.engine_version }}</dd></div>
+  </dl>
+  <details class="card group" open>
+    <summary><span class="group-code">S</span> Скорость {{ icon('down') }}</summary>
+    <div class="metric-head" aria-hidden="true"><span>Метрика</span><span>Медиана</span><span>Охват</span></div>
+    {% set frt_url = url_for('frt_details', run_id=result.run.id) %}
+    <a id="frt" class="metric-row" href="{{ frt_url }}" hx-get="{{ frt_url }}" hx-target="#metric-panel"
+       hx-sync="this:drop" aria-haspopup="dialog" aria-controls="metric-panel">
+      <span class="metric-name"><b>FRT</b> Первый отклик</span>
+      <strong><span class="mobile-label">Медиана</span>{{ value(metric.raw_value, metric.raw_reason) }}</strong>
+      <span class="coverage"><span class="mobile-label">Охват</span>{{ coverage(metric) }}
+        {% if metric.coverage_total %}<progress value="{{ metric.coverage_used }}" max="{{ metric.coverage_total }}" aria-label="Охват FRT"></progress>{% endif %}
+      </span>
+      {{ icon('arrow') }}
+    </a>
+    <p class="hint">Выберите FRT, чтобы посмотреть время отклика и события каждого PR.</p>
+  </details>
+  <p class="feedback" role="status"></p>
+  <dialog id="metric-panel" aria-labelledby="metric-title"></dialog>
+  <dialog id="pr-panel" aria-labelledby="pr-title"></dialog>
+{% endblock %}

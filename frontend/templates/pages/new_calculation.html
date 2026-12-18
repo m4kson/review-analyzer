@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Новый расчёт{% endblock %}
+{% block content %}
+  <h1>Новый расчёт</h1>
+  <p class="lead">Выберите готовый снимок и проверьте параметры оценки.</p>
+  <form method="post" action="{{ url_for('launch_calculation') }}" class="setup">
+    <section class="card source" aria-labelledby="source-title">
+      <h2 id="source-title">Источник данных</h2>
+      <div class="source-type">{{ icon('folder') }} Готовый снимок</div>
+      {% if snapshots %}
+        <fieldset>
+          <legend>Доступные снимки</legend>
+          <div class="choices">
+            {% for row in snapshots %}
+              {% set s = row.snapshot %}
+              <label class="choice">
+                <input type="radio" name="snapshot_id" value="{{ s.id }}" required {% if loop.first %}checked{% endif %}>
+                <span class="choice-data">
+                  <span class="repo"><strong>{{ s.repository_full_name }}</strong> <span class="chip">{{ s.target_branch }}</span></span>
+                  <span>{{ s.period_from.strftime('%d.%m.%Y') }} — {{ s.period_to.strftime('%d.%m.%Y') }}</span>
+                  <span>Срез {{ s.cutoff_at|instant }} UTC</span>
+                </span>
+                <span class="choice-count"><strong>{{ row.pr_count }} PR</strong>№{{ s.id }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% else %}
+        <div class="empty">
+          <h3>Нет готовых снимков</h3>
+          <p>Для локального примера выполните в каталоге backend команду <code>uv run --locked python -m app.cli.seed_demo</code>.</p>
+          <a href="{{ url_for('new_calculation') }}">Обновить список</a>
+        </div>
+      {% endif %}
+    </section>
+    <section class="card profile" aria-labelledby="profile-title">
+      <h2 id="profile-title">Профиль оценки</h2>
+      {% if profiles %}
+        <label for="profile">Версия профиля</label>
+        <select id="profile" name="profile_version_id" required>
+          {% for item in profiles %}
+            <option value="{{ item.id }}">{{ item.display_name }} · v{{ item.version_number }} (№{{ item.id }})</option>
+          {% endfor %}
+        </select>
+        {% for item in profiles %}
+          <div data-profile="{{ item.id }}" {% if not loop.first %}hidden{% endif %}>
+            {% if item.origin == "demonstration" %}<span class="chip">Демонстрационный</span>{% endif %}
+            <h3>Правила участия</h3>
+            <dl class="rules">
+              {% for label, excluded in [('Автор PR', item.exclude_author), ('Боты', item.exclude_bots), ('Черновики', item.draft_policy == 'exclude'), ('Общие комментарии', item.general_comment_policy == 'exclude' or 'issue_comment' not in item.rules.frt_event_kinds)] %}
+                <div><dt>{{ label }}</dt><dd>{{ 'Исключить' if excluded else 'Учитывать' }}</dd></div>
+              {% endfor %}
+            </dl>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p>Нет опубликованных версий профиля для FRT.</p>
+      {% endif %}
+    </section>
+    <section class="card launch">
+      <div>
+        <h3>Время первого отклика · FRT</h3>
+        <p>Медиана времени от создания PR до первого подходящего ответа.</p>
+      </div>
+      <button class="primary" type="submit" {% if not snapshots or not profiles %}disabled{% endif %}>
+        <span>Рассчитать</span>{{ icon('arrow') }}<span class="busy">Рассчитываем…</span>
+      </button>
+    </section>
+  </form>
+{% endblock %}

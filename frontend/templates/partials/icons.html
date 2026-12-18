@@ -1,0 +1,14 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  {% if name == 'branch' %}<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M6 8v8m12-8c0 6-12 2-12 8"/>
+  {% elif name == 'folder' %}<path d="M3 19V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/>
+  {% elif name == 'sliders' %}<path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>
+  {% elif name == 'chart' %}<path d="M3 3v17h18M8 16v-6m5 6V4m5 12v-3"/>
+  {% elif name == 'arrow' %}<path d="M4 12h16m-6-6 6 6-6 6"/>
+  {% elif name == 'down' %}<path d="m6 9 6 6 6-6"/>
+  {% elif name == 'clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+  {% elif name == 'close' %}<path d="M5 5l14 14M5 19 19 5"/>
+  {% elif name == 'check' %}<path d="m5 12 4 4L19 6"/>
+  {% endif %}
+</svg>
+{%- endmacro %}

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-
 {% block content %}
   <h1>{{ title }}</h1>
-  <p>Приложение для анализа процесса проверки кода запущено.</p>
-  <nav aria-label="Сервисные ссылки">
+  <p class="lead">Анализ времени первого отклика на основе сохранённой истории PR.</p>
+  <a class="primary" href="{{ url_for('new_calculation') }}">Новый расчёт {{ icon('arrow') }}</a>
+  <nav class="links" aria-label="Сервисные ссылки">
     <a href="{{ url_for('health') }}">Проверить состояние API</a>
     <a href="{{ docs_url }}">Документация API</a>
   </nav>

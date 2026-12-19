@@ -7,6 +7,7 @@ Only sanitized API data belongs in payloads, checkpoints and diagnostics.
 
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any, Literal
 
 SNAPSHOT_SOURCES = (
@@ -60,6 +61,87 @@ class ActorData:
 
 
 @dataclass(kw_only=True)
+class AssignmentData:
+    source_key: str
+    event_kind: Literal["requested", "removed", "observed_requested"]
+    reviewer_key: str
+    observed_at: datetime
+    occurred_at: datetime | None = None
+    requester_key: str | None = None
+    raw_payload: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True)
+class MemberData:
+    actor_key: str
+    membership_basis: str
+    observed_at: datetime
+    evidence: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True)
+class AttributionData:
+    pr_number: int
+    attribution_status: Literal["confirmed", "possible", "rejected"]
+    established_at: datetime | None
+    evidence: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True)
+class DefectData:
+    external_key: str
+    detection_phase: Literal["review", "production", "unknown"]
+    confirmation_status: Literal["confirmed", "unconfirmed", "rejected"]
+    detected_at: datetime | None
+    confirmed_at: datetime | None
+    observed_at: datetime
+    links: tuple[AttributionData, ...]
+    evidence_url: str | None = None
+    evidence: dict[str, Any] = field(default_factory=dict)
+
+
+# Stable within a PR's one reference diff, independent of database IDs.
+type LineKey = tuple[str, Literal["old", "new"], int]
+
+
+@dataclass(kw_only=True)
+class DiffData:
+    base_sha: str
+    head_sha: str
+    selection_rule: str
+    expected_lines: int | None
+    observed_at: datetime
+    lines: tuple[LineKey, ...]
+    raw_payload: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True)
+class ReportData:
+    source_key: str
+    sha: str
+    scope_key: str
+    report_status: Literal["valid", "invalid", "unavailable"]
+    coverage_percent: Decimal | None
+    report_at: datetime | None
+    observed_at: datetime
+    reason_code: str | None = None
+    raw_payload: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True)
+class CoveragePairData:
+    pair_status: Literal["verified", "missing", "ambiguous", "incomparable"]
+    merge_event: tuple[str, str] | None = None
+    before_sha: str | None = None
+    after_sha: str | None = None
+    before_report: str | None = None
+    after_report: str | None = None
+    verified_at: datetime | None = None
+    reason_code: str | None = None
+    integration_evidence: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True)
 class EventData:
     source_kind: str
     source_key: str
@@ -70,6 +152,7 @@ class EventData:
     raw_payload: dict[str, Any]
     actor_key: str | None = None
     related_event: tuple[str, str] | None = None
+    diff_line: LineKey | None = None
     review_state: str | None = None
     commit_sha: str | None = None
     head_sha_before: str | None = None
@@ -88,6 +171,9 @@ class PRData:
     cutoff_state: str
     sources: dict[str, SourceData]
     events: tuple[EventData, ...] = ()
+    assignments: tuple[AssignmentData, ...] = ()
+    diff: DiffData | None = None
+    coverage_pair: CoveragePairData | None = None
     author_key: str | None = None
     pr_created_at: datetime | None = None
     github_id: int | None = None
@@ -124,6 +210,9 @@ class SnapshotData:
     sources: dict[str, SourceData]
     actors: tuple[ActorData, ...] = ()
     prs: tuple[PRData, ...] = ()
+    team_members: tuple[MemberData, ...] = ()
+    defects: tuple[DefectData, ...] = ()
+    reports: tuple[ReportData, ...] = ()
     requested_pr_numbers: tuple[int, ...] | None = None
     selection_rule: dict[str, Any] = field(default_factory=dict)
     codecov_requested: bool = False
@@ -168,10 +257,29 @@ def validate_snapshot(data: SnapshotData) -> None:
     ):
         raise ValueError("Complete listing omits requested PRs")
 
-    for actor in data.actors:
-        _check_times(actor)
+    for item in (*data.actors, *data.team_members, *data.defects, *data.reports):
+        _check_times(item)
+    for defect in data.defects:
+        for link in defect.links:
+            _check_times(link)
+    report_keys = {r.source_key for r in data.reports}
     for pr in data.prs:
         _check_times(pr)
+        lines = set(pr.diff.lines) if pr.diff else set()
+        for event in pr.events:
+            if event.diff_line is not None and event.diff_line not in lines:
+                raise ValueError(f"Unknown diff line in PR #{pr.pr_number}")
+        pair = pr.coverage_pair
+        if pair:
+            for key in (pair.before_report, pair.after_report):
+                if key is not None and key not in report_keys:
+                    raise ValueError(f"Unknown report in PR #{pr.pr_number}: {key}")
+            if pair.merge_event is not None and not any(
+                (event.source_kind, event.source_key) == pair.merge_event
+                and event.event_kind == "merged"
+                for event in pr.events
+            ):
+                raise ValueError(f"Missing merge event in PR #{pr.pr_number}")
         _check_sources(pr.sources)
         if requested and pr.scope != "queue_history" and pr.pr_number not in requested:
             raise ValueError(f"PR #{pr.pr_number} was not requested")
@@ -184,5 +292,6 @@ def validate_snapshot(data: SnapshotData) -> None:
                 raise ValueError(f"PR #{pr.pr_number} is outside the period")
             if pr.scope == "queue_history" and created >= data.period_from:
                 raise ValueError(f"PR #{pr.pr_number} is not historical")
-        for event in pr.events:
-            _check_times(event)
+        for entry in (*pr.events, *pr.assignments, pr.diff, pr.coverage_pair):
+            if entry is not None:
+                _check_times(entry)

@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.services.snapshot_data import SourceData, validate_snapshot
+from app.services.snapshot_data import CoveragePairData, SourceData, validate_snapshot
 from tests.fixtures.snapshots import pytest_excerpt, sample
 
 
@@ -51,4 +51,24 @@ def test_naive_event_time_is_not_interpreted_in_local_timezone():
     data = sample(7)
     data.prs[0].events[1].occurred_at = datetime(2025, 3, 10, 9)
     with pytest.raises(ValueError, match="occurred_at"):
+        validate_snapshot(data)
+
+
+def test_unresolved_diff_and_coverage_references():
+    data = sample(7)
+    item = data.prs[0]
+    event = item.events[0]
+    event.diff_line = ("file", "new", 1)
+    with pytest.raises(ValueError, match="Unknown diff line"):
+        validate_snapshot(data)
+    event.diff_line = None
+    item.coverage_pair = CoveragePairData(
+        pair_status="verified", before_report="missing"
+    )
+    with pytest.raises(ValueError, match="Unknown report"):
+        validate_snapshot(data)
+    item.coverage_pair = CoveragePairData(
+        pair_status="verified", merge_event=(event.source_kind, event.source_key)
+    )
+    with pytest.raises(ValueError, match="Missing merge event"):
         validate_snapshot(data)

@@ -3,7 +3,9 @@
 Приложение для анализа процесса проверки кода. В браузере можно выбрать
 сохранённый снимок, рассчитать время первого отклика (FRT) и проверить
 результат по событиям PR. FastAPI отдаёт страницы Jinja2 и фрагменты для
-HTMX. Снимки и расчёты хранятся в PostgreSQL.
+HTMX. Снимки и расчёты хранятся в PostgreSQL. Один запуск сохраняет
+[12 исходных метрик](docs/methodology/raw_metrics.md) с охватом и основаниями.
+В браузере по-прежнему доступна детализация FRT.
 
 ## Локальный запуск
 
@@ -93,6 +95,11 @@ uv run --locked python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --re
 методики и профиля, запусков, отбора PR, результата FRT, наблюдений и связей
 с событиями. Она создаёт демонстрационную версию профиля для исходного FRT.
 Веса, нормализация и индексы в эту ревизию не входят.
+Ревизия `0003_raw_metrics` добавляет девять таблиц для состава команды,
+назначений, фактического участия, дефектов, строк diff и пар отчётов.
+Она расширяет результаты и наблюдения для 12 кодов, сохраняя старые расчёты FRT.
+Перед запуском обновите существующую базу командой `upgrade head`.
+
 Служебная таблица `alembic_version` хранит применённую ревизию.
 Полный проект `docs/architecture/database_schema.sql` отдельно выполнять не нужно.
 
@@ -107,10 +114,10 @@ uv run --locked python -m alembic check
 `heads` показывает последнюю ревизию в исходниках, `upgrade head` применяет
 не выполненные ранее миграции к выбранной базе, а `check` проверяет наличие
 изменений, которые Alembic обнаруживает при сравнении схемы БД и моделей ORM.
-Для обеих ревизий применение, откат до `base`, повторное применение и `check`
-проверены на отдельной чистой PostgreSQL 16. Команда `downgrade base` удаляет
-таблицы обеих ревизий вместе с данными, поэтому в тестах выполняется только
-на автоматически созданной временной базе.
+Миграционные тесты используют автоматически созданную временную базу.
+Откат от `0003_raw_metrics` к `0002_frt` ограничен форматом FRT. Он завершится
+ошибкой при наличии расчётов с другими метриками. Откат до `base` удаляет
+таблицы вместе с данными.
 
 Для остановки Uvicorn нажмите Ctrl+C. Для остановки контейнера выполните
 из корня репозитория следующую команду. Именованный том с данными сохранится.
@@ -119,7 +126,7 @@ uv run --locked python -m alembic check
 docker compose --env-file .env.example down
 ```
 
-## Расчёт FRT по готовому снимку
+## Расчёт 12 метрик по готовому снимку
 
 При запущенной БД после `alembic upgrade head` откройте `uv run --locked python`
 из `backend/`. Передайте ID, полученный при сохранении снимка через
@@ -132,19 +139,32 @@ from app.services.calculations import CalculationService
 service = CalculationService(get_engine())
 snapshot_id = int(input("ID готового снимка > "))
 profile_version_id = service.default_profile_version_id()
-run_id = service.run_frt(snapshot_id, profile_version_id)
+run_id = service.run_all(snapshot_id, profile_version_id)
 result = service.get(run_id)
-metric = result.metric
-print(run_id, metric.raw_value, metric.raw_reason, metric.coverage_used, metric.coverage_total)
-for number, pr in result.prs.items():
-    print(number, pr.observation.observed_value, pr.observation.reason_code)
-    for evidence in pr.events:
-        print(evidence.event.id, evidence.link.role, evidence.link.reason_code)
+print(run_id, result.run.engine_version)
+for code, metric in result.metrics.items():
+    print(code, metric.raw_value, metric.calculation_details["unit"],
+          metric.raw_status, metric.raw_reason, metric.coverage_used, metric.coverage_total)
+    for finding in result.observations[code]:
+        row = finding.observation
+        print(row.observation_key, row.observed_value, row.reason_code)
+        for link in finding.events:
+            print(link.event.id, link.link.role, link.link.reason_code)
 ```
 
-Каждый вызов `run_frt` создаёт отдельный расчёт. Метод `get` читает сохранённые
-результаты по ID без обращения к GitHub и возвращает `None` для неизвестного
-или незавершённого расчёта.
+Каждый вызов `run_all` создаёт отдельный расчёт в одной транзакции.
+Метод `get` читает сохранённые результаты по ID без сети и возвращает `None`
+для неизвестного или незавершённого расчёта. Поля `numerator` и `denominator`
+содержат операнды, когда они применимы. В `result.participants` хранится
+связь каждого участника с первым учтённым действием в PR.
+
+Прежний вызов `run_frt` запускает тот же общий расчёт. Для страниц FRT
+сохранились `result.metric` и `result.prs`. У расчётов до миграции
+`result.metrics` содержит только FRT. Чтобы получить остальные показатели
+по тому же снимку, создайте новый расчёт. Демоснимок содержит только часть
+источников, поэтому некоторые значения будут `NULL` с причиной.
+
+### Правила FRT
 
 Демонстрационный профиль `frt-v1` включает черновики, общие и построчные
 комментарии и опубликованные ревью. Он исключает автора PR и ботов.
@@ -163,7 +183,7 @@ for number, pr in result.prs.items():
 
 ## Проверки
 
-В каталоге `backend/` выполните проверки Ruff, тесты приложения, входных данных снимка и расчёта FRT.
+В каталоге `backend/` выполните проверки Ruff, тесты приложения, входных данных снимка и расчёта метрик.
 
 ```sh
 uv sync --locked
@@ -195,6 +215,11 @@ uv run --locked python -m pytest
 ```sh
 docker compose --env-file .env.example up -d --wait postgres && (cd backend && RUN_POSTGRES_TESTS=1 uv run --locked python -m pytest -v --tb=short)
 ```
+
+Синтетические проверки всех 12 метрик собраны в `tests/test_raw_metrics.py`.
+Тесты `tests/integration/test_raw_metric_service.py` и
+`tests/integration/test_frt_upgrade.py` проверяют основания и совместимость
+с расчётами, записанными на схеме `0002_frt`.
 
 Проверки FRT в `tests/test_frt.py` и `tests/integration/test_frt_service.py`
 охватывают отбор событий, точность медианы, пропуски, версии профиля,

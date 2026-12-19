@@ -5,7 +5,14 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from statistics import median
 
-from app.db.models import PREvent, ProfileVersion, PRSource, Snapshot, SnapshotPR
+from app.db.models import (
+    PREvent,
+    ProfileVersion,
+    PRSource,
+    Snapshot,
+    SnapshotPR,
+    SnapshotSource,
+)
 from app.services.snapshots import PRHistory, SnapshotHistory
 
 SOURCES = {
@@ -103,8 +110,7 @@ def _selection(
     return None
 
 
-def _covers(source: PRSource | None, start: datetime, end: datetime) -> bool:
-    # Only the interval up to the first response must be provably complete.
+def complete_source(source: PRSource | SnapshotSource | None) -> bool:
     return (
         source is not None
         and source.status == "complete"
@@ -112,16 +118,22 @@ def _covers(source: PRSource | None, start: datetime, end: datetime) -> bool:
             source.expected_count is None
             or source.expected_count == source.collected_count
         )
+    )
+
+
+def covers(
+    source: PRSource | SnapshotSource | None, start: datetime, end: datetime
+) -> bool:
+    return (
+        complete_source(source)
         and (source.observation_from is None or source.observation_from <= start)
         and (source.observation_through is None or source.observation_through >= end)
     )
 
 
-def _action(
+def action_reason(
     event: PREvent, card: SnapshotPR, history: SnapshotHistory, rules: Rules
 ) -> str | None:
-    if event.event_kind not in rules.event_kinds:
-        return "action_excluded"
     if event.review_state == "pending":
         return "unpublished"
     if (
@@ -150,31 +162,38 @@ def _action(
     return None
 
 
-def _observe(pr: PRHistory, history: SnapshotHistory, rules: Rules) -> Observation:
+@dataclass
+class Activity:
+    """One historical window for response, participation and review evidence."""
+
+    end: datetime
+    merged: datetime | None
+    events: list[PREvent] = field(default_factory=list)
+    outside: set[int] = field(default_factory=set)
+    problem: str | None = None
+
+
+def activity(pr: PRHistory, snapshot: Snapshot) -> Activity:
     card = pr.card
-    if excluded := _selection(card, history.snapshot, rules):
-        return excluded
-    start, cutoff = card.pr_created_at, history.snapshot.cutoff_at
+    start, cutoff = card.pr_created_at, snapshot.cutoff_at
+    if start is None:
+        return Activity(cutoff, None, problem="missing_created_at")
     merged = card.observed_merged_at
     if merged and merged > cutoff:
         merged = None
     end = merged or cutoff
     if end < start or (card.observed_closed_at and card.observed_closed_at < start):
-        return Observation("invalid_data", "invalid_lifecycle")
+        return Activity(end, None, problem="invalid_lifecycle")
 
     # Merge the card's close time with the ordered timeline. A subsequent
     # reopening resumes the same PR, without resetting its creation time.
     card_close = card.observed_closed_at
     closed = None
-    links = []
-    first = None
-    uncertain = []
+    window = Activity(end, merged)
     for event in pr.events:  # SnapshotService orders by publication time, then id.
         at, kind = event.occurred_at, event.event_kind
         if at is not None and at > cutoff:
             continue
-        if kind == "created" and at == start:
-            links.append(Evidence(event.id, "start", "used"))
         if at is not None and start <= at <= end:
             if card_close and at >= card_close:
                 closed = closed or card_close
@@ -185,12 +204,41 @@ def _observe(pr: PRHistory, history: SnapshotHistory, rules: Rules) -> Observati
                 closed = min(closed, at) if closed else at
             elif kind == "reopened" and closed and at >= closed:
                 closed = None
+        window.events.append(event)
+        if at is not None and (at < start or at > end or (closed and at > closed)):
+            window.outside.add(event.id)
+    if card_close and card_close <= end:
+        closed = closed or card_close
+    window.end = closed or end
+    window.merged = merged
+    if closed and merged and closed < merged:
+        window.problem = "invalid_lifecycle"
+    if not merged and not closed and card.cutoff_state in ("closed", "merged"):
+        window.problem = "unknown_lifecycle_end"
+    return window
+
+
+def first_response(
+    pr: PRHistory, history: SnapshotHistory, rules: Rules, window: Activity
+) -> Observation:
+    start = pr.card.pr_created_at
+    if window.problem in ("invalid_lifecycle", "missing_created_at"):
+        return Observation("invalid_data", window.problem)
+    links = []
+    first = None
+    uncertain = []
+    for event in window.events:
+        at, kind = event.occurred_at, event.event_kind
+        if kind == "created" and at == start:
+            links.append(Evidence(event.id, "start", "used"))
         if kind not in SOURCES:
             continue
-        if at is not None and (at < start or at > end or (closed and at > closed)):
+        if event.id in window.outside:
             reason = "outside_lifecycle"
+        elif kind not in rules.event_kinds:
+            reason = "action_excluded"
         else:
-            reason = _action(event, card, history, rules)
+            reason = action_reason(event, pr.card, history, rules)
         if reason in ("unknown_publication", "unknown_actor"):
             uncertain.append(event)
             links.append(Evidence(event.id, "response", "context", reason))
@@ -201,17 +249,13 @@ def _observe(pr: PRHistory, history: SnapshotHistory, rules: Rules) -> Observati
         else:
             links.append(Evidence(event.id, "response", "excluded", "later_response"))
 
-    if card_close and card_close <= end:
-        closed = closed or card_close
-    through = first.occurred_at if first else (closed or end)
+    through = first.occurred_at if first else window.end
     missing = [
         SOURCES[k]
         for k in rules.event_kinds
-        if not _covers(pr.sources.get(SOURCES[k]), start, through)
+        if not covers(pr.sources.get(SOURCES[k]), start, through)
     ]
-    problem = None
-    if not merged and not closed and card.cutoff_state in ("closed", "merged"):
-        problem = "unknown_lifecycle_end"
+    problem = window.problem
     if any(
         not first or e.occurred_at is None or e.occurred_at < through for e in uncertain
     ):
@@ -234,13 +278,17 @@ def _observe(pr: PRHistory, history: SnapshotHistory, rules: Rules) -> Observati
 
 
 def calculate_frt(history: SnapshotHistory, rules: Rules) -> FRT:
-    observations = {n: _observe(pr, history, rules) for n, pr in history.prs.items()}
+    observations = {
+        n: _selection(pr.card, history.snapshot, rules)
+        or first_response(pr, history, rules, activity(pr, history.snapshot))
+        for n, pr in history.prs.items()
+    }
     rows = list(observations.values())
     values = [o.seconds for o in rows if o.seconds is not None]
     used = len(values)
     total = sum(o.cohort == "included" for o in rows)
     listing = history.sources.get("pr_listing")
-    if not listing or listing.status != "complete":
+    if not complete_source(listing):
         total, coverage, limitation = None, "unknown", "incomplete_listing"
     elif any(o.cohort == "unknown" for o in rows):
         total, coverage, limitation = None, "unknown", "unknown_cohort"

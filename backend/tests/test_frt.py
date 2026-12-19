@@ -1,69 +1,12 @@
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 
-from app.db.models import (
-    PREvent,
-    ProfileVersion,
-    PRSource,
-    Snapshot,
-    SnapshotActor,
-    SnapshotPR,
-    SnapshotSource,
-)
+from app.db.models import ProfileVersion
 from app.services.metrics.frt import Rules, calculate_frt
-from app.services.snapshots import PRHistory, SnapshotHistory
-
-START = datetime(2025, 3, 10, 10, tzinfo=UTC)
-CUTOFF = START + timedelta(hours=1)
-RULES = Rules(
-    ("issue_comment", "review_comment", "review_submitted"),
-    True,
-    True,
-    "unknown",
-    "include",
-)
-
-
-def action(seconds, actor=2, kind="issue_comment", state=None):
-    return PREvent(
-        event_kind=kind,
-        actor_id=actor,
-        review_state=state,
-        occurred_at=START + timedelta(seconds=seconds) if seconds is not None else None,
-        time_basis="published" if seconds is not None else "unknown",
-    )
-
-
-def pr(*events):
-    for i, event in enumerate(events, 1):
-        event.id = i
-    return PRHistory(
-        SnapshotPR(
-            scope="cohort", pr_created_at=START, author_id=1, cutoff_state="open"
-        ),
-        {
-            k: PRSource(status="complete")
-            for k in ("reviews", "issue_comments", "review_comments")
-        },
-        list(events),
-    )
-
-
-def history(*prs):
-    return SnapshotHistory(
-        Snapshot(period_from=START.date(), period_to=START.date(), cutoff_at=CUTOFF),
-        42,
-        {"pr_listing": SnapshotSource(status="complete")},
-        {
-            1: SnapshotActor(actor_kind="human"),
-            2: SnapshotActor(actor_kind="human"),
-            3: SnapshotActor(actor_kind="bot"),
-        },
-        dict(enumerate(prs, 1)),
-    )
+from tests.fixtures.metrics import CUTOFF, RULES, START, action, history, pr
 
 
 def test_response_and_no_response():

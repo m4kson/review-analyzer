@@ -325,7 +325,15 @@ class PREvent(Base):
             ["snapshot_id", "pr_number", "related_event_id"],
             ["pr_events.snapshot_id", "pr_events.pr_number", "pr_events.id"],
         ),
-        CheckConstraint("diff_line_id is null", name="pr_events_diff_line_pending"),
+        ForeignKeyConstraint(
+            ["snapshot_id", "pr_number", "diff_line_id"],
+            [
+                "pr_diff_lines.snapshot_id",
+                "pr_diff_lines.pr_number",
+                "pr_diff_lines.id",
+            ],
+            name="pr_events_line_fk",
+        ),
         CheckConstraint("(occurred_at is null) = (time_basis = 'unknown')"),
         CheckConstraint(
             "(event_kind = 'review_submitted') = (review_state is not null)"
@@ -470,6 +478,8 @@ class MetricResult(Base):
     profile_version_id: Mapped[int]
     metric_code: Mapped[str] = mapped_column(primary_key=True)
     raw_value: Mapped[Decimal | None] = mapped_column(FINITE_NUMERIC)
+    numerator: Mapped[Decimal | None] = mapped_column(FINITE_NUMERIC)
+    denominator: Mapped[Decimal | None] = mapped_column(FINITE_NUMERIC)
     raw_status: Mapped[str]
     raw_reason: Mapped[str | None]
     coverage_status: Mapped[str]
@@ -483,12 +493,20 @@ class MetricResult(Base):
             ["run_id", "profile_version_id"],
             ["analysis_runs.id", "analysis_runs.profile_version_id"],
         ),
-        CheckConstraint("metric_code = 'FRT'", name="metric_results_frt_only"),
         CheckConstraint(
-            "raw_status in ('measured','no_observation','incomplete_source','invalid_data')"
+            "metric_code in ('RCT','FRT','TTM','DDR','BER','RR','CAR','RU','RB','AR','RC','TCI')",
+            name="metric_codes",
+        ),
+        CheckConstraint("denominator >= 0"),
+        CheckConstraint(
+            "raw_status in ('measured','no_observation','incomplete_source','invalid_data','source_missing','zero_denominator')",
+            name="metric_statuses",
         ),
         CheckConstraint("(raw_status = 'measured') = (raw_value is not null)"),
-        CheckConstraint("raw_value >= 0"),
+        CheckConstraint(
+            "(metric_code in ('RU','TCI') or raw_value >= 0) and (metric_code <> 'RU' or raw_value <= 1) and (metric_code <> 'TCI' or raw_value between -100 and 100) and (metric_code not in ('DDR','RR','CAR','RC') or raw_value <= 100)",
+            name="metric_range",
+        ),
         CheckConstraint("raw_status = 'measured' or raw_reason is not null"),
         CheckConstraint(
             "coverage_status in ('complete','partial','unknown','unavailable','not_applicable')"
@@ -512,7 +530,13 @@ class MetricObservation(Base):
     metric_code: Mapped[str]
     observation_key: Mapped[str]
     subject_kind: Mapped[str]
-    pr_number: Mapped[int]
+    pr_number: Mapped[int | None]
+    actor_id: Mapped[int | None]
+    defect_id: Mapped[int | None]
+    pair_pr_number: Mapped[int | None]
+    diff_pr_number: Mapped[int | None]
+    numerator: Mapped[Decimal | None] = mapped_column(FINITE_NUMERIC)
+    denominator: Mapped[Decimal | None] = mapped_column(FINITE_NUMERIC)
     status: Mapped[str]
     reason_code: Mapped[str]
     reason_detail: Mapped[str | None]
@@ -534,10 +558,43 @@ class MetricObservation(Base):
                 "calculation_prs.pr_number",
             ],
         ),
-        CheckConstraint("subject_kind = 'pr'", name="metric_observations_pr_only"),
+        ForeignKeyConstraint(
+            ["run_id", "snapshot_id"], ["analysis_runs.id", "analysis_runs.snapshot_id"]
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "actor_id"],
+            ["snapshot_actors.snapshot_id", "snapshot_actors.id"],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "defect_id"],
+            ["snapshot_defects.snapshot_id", "snapshot_defects.id"],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "pair_pr_number"],
+            ["pr_coverage_pairs.snapshot_id", "pr_coverage_pairs.pr_number"],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "diff_pr_number"],
+            ["pr_diff_manifests.snapshot_id", "pr_diff_manifests.pr_number"],
+        ),
+        Index("metric_observations_actor_idx", "snapshot_id", "actor_id"),
+        Index("metric_observations_defect_idx", "snapshot_id", "defect_id"),
+        Index("metric_observations_pair_idx", "snapshot_id", "pair_pr_number"),
+        Index("metric_observations_diff_idx", "snapshot_id", "diff_pr_number"),
+        CheckConstraint("denominator >= 0"),
+        CheckConstraint(
+            """(subject_kind = 'pr' and pr_number is not null and num_nonnulls(actor_id,defect_id,pair_pr_number,diff_pr_number)=0)
+or (subject_kind = 'actor' and actor_id is not null and num_nonnulls(pr_number,defect_id,pair_pr_number,diff_pr_number)=0)
+or (subject_kind = 'defect' and defect_id is not null and num_nonnulls(pr_number,actor_id,pair_pr_number,diff_pr_number)=0)
+or (subject_kind = 'coverage_pair' and pr_number is not null and pair_pr_number is not null and pair_pr_number=pr_number and num_nonnulls(actor_id,defect_id,diff_pr_number)=0)
+or (subject_kind = 'diff_pr' and pr_number is not null and diff_pr_number is not null and diff_pr_number=pr_number and num_nonnulls(actor_id,defect_id,pair_pr_number)=0)""",
+            name="observation_subject",
+        ),
         CheckConstraint("status in ('included','excluded','unavailable')"),
         CheckConstraint("(status = 'included') = (observed_value is not null)"),
-        CheckConstraint("observed_value >= 0"),
+        CheckConstraint(
+            "metric_code = 'TCI' or observed_value >= 0", name="observation_range"
+        ),
         CheckConstraint("jsonb_typeof(details) = 'object'"),
         Index(
             "metric_observations_pr_idx",
@@ -581,4 +638,288 @@ class ObservationEventLink(Base):
             "observation_event_links_event_idx", "snapshot_id", "pr_number", "event_id"
         ),
         Index("observation_event_links_pr_idx", "run_id", "snapshot_id", "pr_number"),
+    )
+
+
+class PRDiffManifest(Base):
+    __tablename__ = "pr_diff_manifests"
+
+    snapshot_id: Mapped[int] = mapped_column(primary_key=True)
+    pr_number: Mapped[int] = mapped_column(primary_key=True)
+    base_sha: Mapped[str] = mapped_column(COMMIT_SHA)
+    head_sha: Mapped[str] = mapped_column(COMMIT_SHA)
+    selection_rule: Mapped[str]
+    expected_lines: Mapped[int | None]
+    observed_at: Mapped[datetime]
+    raw_payload: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'"))
+
+    __table_args__ = (
+        CheckConstraint("expected_lines >= 0"),
+        CheckConstraint("jsonb_typeof(raw_payload) = 'object'"),
+        ForeignKeyConstraint(
+            ["snapshot_id", "pr_number"],
+            ["snapshot_prs.snapshot_id", "snapshot_prs.pr_number"],
+        ),
+    )
+
+
+class PRDiffLine(Base):
+    __tablename__ = "pr_diff_lines"
+
+    snapshot_id: Mapped[int] = mapped_column(primary_key=True)
+    pr_number: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    file_path: Mapped[str]
+    side: Mapped[str]
+    line_number: Mapped[int] = mapped_column(Integer)
+
+    __table_args__ = (
+        CheckConstraint("side in ('old', 'new')"),
+        CheckConstraint("line_number > 0"),
+        UniqueConstraint(
+            "snapshot_id", "pr_number", "file_path", "side", "line_number"
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "pr_number"],
+            ["pr_diff_manifests.snapshot_id", "pr_diff_manifests.pr_number"],
+        ),
+    )
+
+
+class ReviewerAssignmentEvent(Base):
+    __tablename__ = "reviewer_assignment_events"
+
+    snapshot_id: Mapped[int] = mapped_column(primary_key=True)
+    pr_number: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    source_key: Mapped[str]
+    event_kind: Mapped[str]
+    requester_id: Mapped[int | None]
+    reviewer_id: Mapped[int]
+    occurred_at: Mapped[datetime | None]
+    observed_at: Mapped[datetime]
+    raw_payload: Mapped[dict[str, Any]]
+
+    __table_args__ = (
+        CheckConstraint("event_kind in ('requested', 'removed', 'observed_requested')"),
+        CheckConstraint("jsonb_typeof(raw_payload) = 'object'"),
+        UniqueConstraint("snapshot_id", "pr_number", "source_key"),
+        ForeignKeyConstraint(
+            ["snapshot_id", "pr_number"],
+            ["snapshot_prs.snapshot_id", "snapshot_prs.pr_number"],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "requester_id"],
+            ["snapshot_actors.snapshot_id", "snapshot_actors.id"],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "reviewer_id"],
+            ["snapshot_actors.snapshot_id", "snapshot_actors.id"],
+        ),
+        CheckConstraint("event_kind <> 'observed_requested' or occurred_at is null"),
+        Index(
+            "reviewer_assignments_chronology_idx",
+            "snapshot_id",
+            "pr_number",
+            "occurred_at",
+            "id",
+        ),
+        Index("reviewer_assignments_reviewer_idx", "snapshot_id", "reviewer_id"),
+        Index("reviewer_assignments_requester_idx", "snapshot_id", "requester_id"),
+    )
+
+
+class SnapshotTeamMember(Base):
+    __tablename__ = "snapshot_team_members"
+
+    snapshot_id: Mapped[int] = mapped_column(primary_key=True)
+    actor_id: Mapped[int] = mapped_column(primary_key=True)
+    membership_basis: Mapped[str]
+    observed_at: Mapped[datetime]
+    evidence: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'"))
+
+    __table_args__ = (
+        CheckConstraint("jsonb_typeof(evidence) = 'object'"),
+        ForeignKeyConstraint(
+            ["snapshot_id", "actor_id"],
+            ["snapshot_actors.snapshot_id", "snapshot_actors.id"],
+        ),
+    )
+
+
+class SnapshotDefect(Base):
+    __tablename__ = "snapshot_defects"
+
+    snapshot_id: Mapped[int] = mapped_column(
+        ForeignKey("snapshots.id"), primary_key=True
+    )
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    external_key: Mapped[str]
+    detection_phase: Mapped[str]
+    confirmation_status: Mapped[str]
+    detected_at: Mapped[datetime | None]
+    confirmed_at: Mapped[datetime | None]
+    observed_at: Mapped[datetime]
+    evidence_url: Mapped[str | None]
+    evidence: Mapped[dict[str, Any]]
+
+    __table_args__ = (
+        CheckConstraint("detection_phase in ('review', 'production', 'unknown')"),
+        CheckConstraint(
+            "confirmation_status in ('confirmed', 'unconfirmed', 'rejected')"
+        ),
+        CheckConstraint("jsonb_typeof(evidence) = 'object'"),
+        UniqueConstraint("snapshot_id", "external_key"),
+        CheckConstraint(
+            "detected_at is null or confirmed_at is null or confirmed_at >= detected_at"
+        ),
+    )
+
+
+class DefectPRLink(Base):
+    __tablename__ = "defect_pr_links"
+
+    snapshot_id: Mapped[int] = mapped_column(primary_key=True)
+    defect_id: Mapped[int] = mapped_column(primary_key=True)
+    pr_number: Mapped[int] = mapped_column(primary_key=True)
+    attribution_status: Mapped[str]
+    established_at: Mapped[datetime | None]
+    evidence: Mapped[dict[str, Any]]
+
+    __table_args__ = (
+        CheckConstraint("attribution_status in ('confirmed', 'possible', 'rejected')"),
+        CheckConstraint("jsonb_typeof(evidence) = 'object'"),
+        ForeignKeyConstraint(
+            ["snapshot_id", "defect_id"],
+            ["snapshot_defects.snapshot_id", "snapshot_defects.id"],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "pr_number"],
+            ["snapshot_prs.snapshot_id", "snapshot_prs.pr_number"],
+        ),
+        Index("defect_pr_links_pr_idx", "snapshot_id", "pr_number", "defect_id"),
+    )
+
+
+class CoverageReport(Base):
+    __tablename__ = "coverage_reports"
+
+    snapshot_id: Mapped[int] = mapped_column(
+        ForeignKey("snapshots.id"), primary_key=True
+    )
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    source_key: Mapped[str]
+    sha: Mapped[str] = mapped_column(COMMIT_SHA)
+    scope_key: Mapped[str]
+    report_status: Mapped[str]
+    coverage_percent: Mapped[Decimal | None] = mapped_column(FINITE_NUMERIC)
+    report_at: Mapped[datetime | None]
+    observed_at: Mapped[datetime]
+    reason_code: Mapped[str | None]
+    raw_payload: Mapped[dict[str, Any]]
+
+    __table_args__ = (
+        CheckConstraint("report_status in ('valid', 'invalid', 'unavailable')"),
+        CheckConstraint("coverage_percent between 0 and 100"),
+        CheckConstraint("jsonb_typeof(raw_payload) = 'object'"),
+        UniqueConstraint("snapshot_id", "source_key"),
+        UniqueConstraint("snapshot_id", "id", "sha"),
+        CheckConstraint("(report_status = 'valid') = (coverage_percent is not null)"),
+        CheckConstraint("report_status = 'valid' or reason_code is not null"),
+        Index("coverage_reports_sha_idx", "snapshot_id", "sha", "scope_key"),
+    )
+
+
+class PRCoveragePair(Base):
+    __tablename__ = "pr_coverage_pairs"
+
+    snapshot_id: Mapped[int] = mapped_column(primary_key=True)
+    pr_number: Mapped[int] = mapped_column(primary_key=True)
+    merge_event_id: Mapped[int | None]
+    before_sha: Mapped[str | None] = mapped_column(COMMIT_SHA)
+    after_sha: Mapped[str | None] = mapped_column(COMMIT_SHA)
+    before_report_id: Mapped[int | None]
+    after_report_id: Mapped[int | None]
+    pair_status: Mapped[str]
+    verified_at: Mapped[datetime | None]
+    reason_code: Mapped[str | None]
+    integration_evidence: Mapped[dict[str, Any]]
+
+    __table_args__ = (
+        CheckConstraint(
+            "pair_status in ('verified', 'missing', 'ambiguous', 'incomparable')"
+        ),
+        CheckConstraint("jsonb_typeof(integration_evidence) = 'object'"),
+        ForeignKeyConstraint(
+            ["snapshot_id", "pr_number"],
+            ["snapshot_prs.snapshot_id", "snapshot_prs.pr_number"],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "pr_number", "merge_event_id"],
+            ["pr_events.snapshot_id", "pr_events.pr_number", "pr_events.id"],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "before_report_id", "before_sha"],
+            [
+                "coverage_reports.snapshot_id",
+                "coverage_reports.id",
+                "coverage_reports.sha",
+            ],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "after_report_id", "after_sha"],
+            [
+                "coverage_reports.snapshot_id",
+                "coverage_reports.id",
+                "coverage_reports.sha",
+            ],
+        ),
+        CheckConstraint("before_report_id is null or before_sha is not null"),
+        CheckConstraint("after_report_id is null or after_sha is not null"),
+        CheckConstraint(
+            "pair_status <> 'verified' or (before_report_id is not null and after_report_id is not null and before_sha is not null and after_sha is not null and before_sha <> after_sha and merge_event_id is not null and verified_at is not null)"
+        ),
+        CheckConstraint("pair_status = 'verified' or reason_code is not null"),
+        Index(
+            "coverage_pairs_before_idx", "snapshot_id", "before_report_id", "before_sha"
+        ),
+        Index(
+            "coverage_pairs_after_idx", "snapshot_id", "after_report_id", "after_sha"
+        ),
+    )
+
+
+class CalculationPRParticipant(Base):
+    __tablename__ = "calculation_pr_participants"
+
+    run_id: Mapped[int] = mapped_column(primary_key=True)
+    snapshot_id: Mapped[int]
+    pr_number: Mapped[int] = mapped_column(primary_key=True)
+    actor_id: Mapped[int] = mapped_column(primary_key=True)
+    first_qualifying_event_id: Mapped[int]
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["run_id", "snapshot_id", "pr_number"],
+            [
+                "calculation_prs.run_id",
+                "calculation_prs.snapshot_id",
+                "calculation_prs.pr_number",
+            ],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "actor_id"],
+            ["snapshot_actors.snapshot_id", "snapshot_actors.id"],
+        ),
+        ForeignKeyConstraint(
+            ["snapshot_id", "pr_number", "first_qualifying_event_id"],
+            ["pr_events.snapshot_id", "pr_events.pr_number", "pr_events.id"],
+        ),
+        Index("calculation_participants_actor_idx", "snapshot_id", "actor_id"),
+        Index(
+            "calculation_participants_event_idx",
+            "snapshot_id",
+            "pr_number",
+            "first_qualifying_event_id",
+        ),
     )

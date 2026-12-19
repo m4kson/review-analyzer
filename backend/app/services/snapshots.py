@@ -8,13 +8,21 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import (
+    CoverageReport,
+    DefectPRLink,
+    PRCoveragePair,
+    PRDiffLine,
+    PRDiffManifest,
     PREvent,
     PRSource,
     Repository,
+    ReviewerAssignmentEvent,
     Snapshot,
     SnapshotActor,
+    SnapshotDefect,
     SnapshotPR,
     SnapshotSource,
+    SnapshotTeamMember,
 )
 from app.services.snapshot_data import (
     SNAPSHOT_SOURCES,
@@ -38,6 +46,10 @@ class PRHistory:
     card: SnapshotPR
     sources: dict[str, PRSource] = field(default_factory=dict)
     events: list[PREvent] = field(default_factory=list)
+    assignments: list[ReviewerAssignmentEvent] = field(default_factory=list)
+    diff: PRDiffManifest | None = None
+    lines: dict[int, PRDiffLine] = field(default_factory=dict)
+    coverage_pair: PRCoveragePair | None = None
 
 
 @dataclass
@@ -47,6 +59,10 @@ class SnapshotHistory:
     sources: dict[str, SnapshotSource]
     actors: dict[int, SnapshotActor]
     prs: dict[int, PRHistory]
+    team_members: dict[int, SnapshotTeamMember] = field(default_factory=dict)
+    defects: dict[int, SnapshotDefect] = field(default_factory=dict)
+    defect_links: list[DefectPRLink] = field(default_factory=list)
+    reports: dict[int, CoverageReport] = field(default_factory=dict)
 
 
 def _columns(data: Any, *exclude: str) -> dict[str, Any]:
@@ -109,9 +125,74 @@ def _write_history(session: Session, snapshot_id: int, data: SnapshotData) -> No
             SnapshotPR(
                 snapshot_id=snapshot_id,
                 author_id=actor_id(pr.author_key),
-                **_columns(pr, "author_key", "sources", "events"),
+                **_columns(
+                    pr,
+                    "author_key",
+                    "sources",
+                    "events",
+                    "assignments",
+                    "diff",
+                    "coverage_pair",
+                ),
             )
         )
+    session.flush()
+
+    for member in data.team_members:
+        session.add(
+            SnapshotTeamMember(
+                snapshot_id=snapshot_id,
+                actor_id=actor_id(member.actor_key),
+                **_columns(member, "actor_key"),
+            )
+        )
+    defects = [
+        SnapshotDefect(snapshot_id=snapshot_id, **_columns(d, "links"))
+        for d in data.defects
+    ]
+    reports = [
+        CoverageReport(snapshot_id=snapshot_id, **_columns(r)) for r in data.reports
+    ]
+    session.add_all(defects + reports)
+    for pr in data.prs:
+        for entry in pr.assignments:
+            session.add(
+                ReviewerAssignmentEvent(
+                    snapshot_id=snapshot_id,
+                    pr_number=pr.pr_number,
+                    reviewer_id=actor_id(entry.reviewer_key),
+                    requester_id=actor_id(entry.requester_key),
+                    **_columns(entry, "reviewer_key", "requester_key"),
+                )
+            )
+        if pr.diff:
+            session.add(
+                PRDiffManifest(
+                    snapshot_id=snapshot_id,
+                    pr_number=pr.pr_number,
+                    **_columns(pr.diff, "lines"),
+                )
+            )
+    session.flush()
+    for defect, row in zip(data.defects, defects, strict=True):
+        session.add_all(
+            DefectPRLink(snapshot_id=snapshot_id, defect_id=row.id, **_columns(link))
+            for link in defect.links
+        )
+    lines = {}
+    for pr in data.prs:
+        if pr.diff:
+            for key in pr.diff.lines:
+                path, side, number = key
+                line = PRDiffLine(
+                    snapshot_id=snapshot_id,
+                    pr_number=pr.pr_number,
+                    file_path=path,
+                    side=side,
+                    line_number=number,
+                )
+                session.add(line)
+                lines[pr.pr_number, key] = line
     session.flush()
 
     events = {}
@@ -131,7 +212,10 @@ def _write_history(session: Session, snapshot_id: int, data: SnapshotData) -> No
                 snapshot_id=snapshot_id,
                 pr_number=pr.pr_number,
                 actor_id=actor_id(item.actor_key),
-                **_columns(item, "actor_key", "related_event"),
+                diff_line_id=lines[pr.pr_number, item.diff_line].id
+                if item.diff_line
+                else None,
+                **_columns(item, "actor_key", "related_event", "diff_line"),
             )
             session.add(event)
             events[pr.pr_number, item.source_kind, item.source_key] = event
@@ -147,6 +231,26 @@ def _write_history(session: Session, snapshot_id: int, data: SnapshotData) -> No
                 f"Missing related event in PR #{event.pr_number}: {reference}"
             )
         event.related_event_id = target.id
+    report_ids = {report.source_key: report.id for report in reports}
+    for pr in data.prs:
+        pair = pr.coverage_pair
+        if pair:
+            session.add(
+                PRCoveragePair(
+                    snapshot_id=snapshot_id,
+                    pr_number=pr.pr_number,
+                    merge_event_id=events[pr.pr_number, *pair.merge_event].id
+                    if pair.merge_event
+                    else None,
+                    before_report_id=report_ids[pair.before_report]
+                    if pair.before_report is not None
+                    else None,
+                    after_report_id=report_ids[pair.after_report]
+                    if pair.after_report is not None
+                    else None,
+                    **_columns(pair, "merge_event", "before_report", "after_report"),
+                )
+            )
     session.flush()
 
 
@@ -163,7 +267,16 @@ class SnapshotService:
                 repository_id=_repository_id(session, repo),
                 repository_full_name=f"{repo.owner_login}/{repo.name}",
                 status="building",
-                **_columns(data, "repository", "actors", "prs", "sources"),
+                **_columns(
+                    data,
+                    "repository",
+                    "actors",
+                    "prs",
+                    "sources",
+                    "team_members",
+                    "defects",
+                    "reports",
+                ),
             )
             session.add(snapshot)
             session.flush()
@@ -231,10 +344,34 @@ class SnapshotService:
                 )
             ):
                 prs[event.pr_number].events.append(event)
+
+            def rows(model):
+                return session.scalars(
+                    select(model).where(model.snapshot_id == snapshot_id)
+                )
+
+            for assignment in session.scalars(
+                select(ReviewerAssignmentEvent)
+                .where(ReviewerAssignmentEvent.snapshot_id == snapshot_id)
+                .order_by(
+                    ReviewerAssignmentEvent.occurred_at, ReviewerAssignmentEvent.id
+                )
+            ):
+                prs[assignment.pr_number].assignments.append(assignment)
+            for diff in rows(PRDiffManifest):
+                prs[diff.pr_number].diff = diff
+            for line in rows(PRDiffLine):
+                prs[line.pr_number].lines[line.id] = line
+            for pair in rows(PRCoveragePair):
+                prs[pair.pr_number].coverage_pair = pair
             return SnapshotHistory(
                 snapshot=row[0],
                 repository_github_id=row[1],
                 sources={s.source_kind: s for s in sources},
                 actors={a.id: a for a in actors},
                 prs=prs,
+                team_members={m.actor_id: m for m in rows(SnapshotTeamMember)},
+                defects={d.id: d for d in rows(SnapshotDefect)},
+                defect_links=list(rows(DefectPRLink)),
+                reports={r.id: r for r in rows(CoverageReport)},
             )

@@ -54,13 +54,13 @@
           </div>
         {% endfor %}
       {% else %}
-        <p>Нет опубликованных версий профиля для FRT.</p>
+        <p>Нет опубликованных версий профиля.</p>
       {% endif %}
     </section>
     <section class="card launch">
       <div>
-        <h3>Время первого отклика · FRT</h3>
-        <p>Медиана времени от создания PR до первого подходящего ответа.</p>
+        <h3>12 метрик ревью</h3>
+        <p>Скорость, качество, нагрузка и покрытие. Для пропусков укажем причину.</p>
       </div>
       <button class="primary" type="submit" {% if not snapshots or not profiles %}disabled{% endif %}>
         <span>Рассчитать</span>{{ icon('arrow') }}<span class="busy">Рассчитываем…</span>

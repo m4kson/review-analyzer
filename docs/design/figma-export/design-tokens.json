@@ -1,0 +1,1014 @@
+{
+  "schemaVersion": 1,
+  "collections": [
+    {
+      "id": "VariableCollectionId:4:2",
+      "key": "51fc0aae95806d8e57c9af2b8c555e7f39886027",
+      "name": "Ревью / Светлая тема",
+      "modes": [
+        {
+          "name": "Светлая",
+          "modeId": "4:0"
+        }
+      ],
+      "defaultModeId": "4:0",
+      "variableIds": [
+        "VariableID:4:3",
+        "VariableID:4:4",
+        "VariableID:4:5",
+        "VariableID:4:6",
+        "VariableID:4:7",
+        "VariableID:4:8",
+        "VariableID:4:9",
+        "VariableID:4:10",
+        "VariableID:4:11",
+        "VariableID:4:12",
+        "VariableID:4:13",
+        "VariableID:4:14"
+      ],
+      "hiddenFromPublishing": false,
+      "remote": false
+    }
+  ],
+  "variables": [
+    {
+      "id": "VariableID:4:3",
+      "key": "7900f72c84af4a6151e15da401b2fc9224def961",
+      "name": "UI/ink",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.07058823853731155,
+          "g": 0.16078431904315948,
+          "b": 0.2705882489681244,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:4",
+      "key": "59f0a88730376f5f093d5a4d1ebf9905a78d6e89",
+      "name": "UI/sub",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.2705882489681244,
+          "g": 0.37254902720451355,
+          "b": 0.48627451062202454,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:5",
+      "key": "d4147fe6aca62008b6acb27f0e14804e904fd028",
+      "name": "UI/mute",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.32549020648002625,
+          "g": 0.42352941632270813,
+          "b": 0.5215686559677124,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:6",
+      "key": "75c8f35fb9a9f2aab91ee6a62e590bacfc6207b0",
+      "name": "UI/blue",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.0941176488995552,
+          "g": 0.35686275362968445,
+          "b": 0.800000011920929,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:7",
+      "key": "6a092a5d722c39b4753a4f1423ae38efb92356c0",
+      "name": "UI/navy",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.07450980693101883,
+          "g": 0.24313725531101227,
+          "b": 0.5215686559677124,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:8",
+      "key": "b2570d8a32a00c84439ab97a3966dd9d93d3d33f",
+      "name": "UI/sky",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.7254902124404907,
+          "g": 0.8509804010391235,
+          "b": 1,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:9",
+      "key": "a6fd42a405edfa1be5ff562f8f1e9aa65b23e2db",
+      "name": "UI/tint",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.8941176533699036,
+          "g": 0.9411764740943909,
+          "b": 1,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:10",
+      "key": "c02ee30b0fb11bb6084920f54fa0fc99c3accd1c",
+      "name": "UI/paper",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.95686274766922,
+          "g": 0.9725490212440491,
+          "b": 0.9882352948188782,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:11",
+      "key": "9775ff3fb14a190b28ce6c68d447d780f617498b",
+      "name": "UI/line",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.8470588326454163,
+          "g": 0.8941176533699036,
+          "b": 0.9372549057006836,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:12",
+      "key": "f5f228d47c29bcad3b63a7f4f4908217c04d3b30",
+      "name": "UI/white",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:13",
+      "key": "a68a70c491aa7ae2010025094a6404118daa8abd",
+      "name": "UI/amber",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 0.5254902243614197,
+          "g": 0.32549020648002625,
+          "b": 0.08235294371843338,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    },
+    {
+      "id": "VariableID:4:14",
+      "key": "3af7ff793202d1c935344074ce1a265a484530d3",
+      "name": "UI/warm",
+      "description": "",
+      "variableCollectionId": "VariableCollectionId:4:2",
+      "resolvedType": "COLOR",
+      "valuesByMode": {
+        "4:0": {
+          "r": 1,
+          "g": 0.9450980424880981,
+          "b": 0.8392156958580017,
+          "a": 1
+        }
+      },
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {},
+      "hiddenFromPublishing": false,
+      "remote": false
+    }
+  ],
+  "styles": {
+    "paint": [],
+    "text": [
+      {
+        "id": "S:9da133aa1125fdd193b82a7dbeda19da827236b1,",
+        "key": "9da133aa1125fdd193b82a7dbeda19da827236b1",
+        "name": "Ревью/hero",
+        "description": "",
+        "remote": false,
+        "type": "TEXT",
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 50,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 60
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        },
+        "paragraphSpacing": 0,
+        "paragraphIndent": 0,
+        "textCase": "ORIGINAL",
+        "textDecoration": "NONE",
+        "listSpacing": 0,
+        "hangingPunctuation": false,
+        "hangingList": false
+      },
+      {
+        "id": "S:63343f0cab3b20ae5cbe0c4b2358e36d4205139c,",
+        "key": "63343f0cab3b20ae5cbe0c4b2358e36d4205139c",
+        "name": "Ревью/h1",
+        "description": "",
+        "remote": false,
+        "type": "TEXT",
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 34,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 42
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        },
+        "paragraphSpacing": 0,
+        "paragraphIndent": 0,
+        "textCase": "ORIGINAL",
+        "textDecoration": "NONE",
+        "listSpacing": 0,
+        "hangingPunctuation": false,
+        "hangingList": false
+      },
+      {
+        "id": "S:7d7fe0a614eb95f7801a3ecf1bce98deda972bed,",
+        "key": "7d7fe0a614eb95f7801a3ecf1bce98deda972bed",
+        "name": "Ревью/h2",
+        "description": "",
+        "remote": false,
+        "type": "TEXT",
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 22,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 30
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        },
+        "paragraphSpacing": 0,
+        "paragraphIndent": 0,
+        "textCase": "ORIGINAL",
+        "textDecoration": "NONE",
+        "listSpacing": 0,
+        "hangingPunctuation": false,
+        "hangingList": false
+      },
+      {
+        "id": "S:8f0fee9f9c7d31db4e214b0ad75dd56032ce13bf,",
+        "key": "8f0fee9f9c7d31db4e214b0ad75dd56032ce13bf",
+        "name": "Ревью/h3",
+        "description": "",
+        "remote": false,
+        "type": "TEXT",
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 17,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 26
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        },
+        "paragraphSpacing": 0,
+        "paragraphIndent": 0,
+        "textCase": "ORIGINAL",
+        "textDecoration": "NONE",
+        "listSpacing": 0,
+        "hangingPunctuation": false,
+        "hangingList": false
+      },
+      {
+        "id": "S:276013083a13bfb5800ee332910975ce9338398d,",
+        "key": "276013083a13bfb5800ee332910975ce9338398d",
+        "name": "Ревью/body",
+        "description": "",
+        "remote": false,
+        "type": "TEXT",
+        "fontName": {
+          "family": "Inter",
+          "style": "Regular",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 400
+          }
+        },
+        "fontSize": 15,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 24
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        },
+        "paragraphSpacing": 0,
+        "paragraphIndent": 0,
+        "textCase": "ORIGINAL",
+        "textDecoration": "NONE",
+        "listSpacing": 0,
+        "hangingPunctuation": false,
+        "hangingList": false
+      },
+      {
+        "id": "S:5669940e0208655220648b328a714c3b263db65d,",
+        "key": "5669940e0208655220648b328a714c3b263db65d",
+        "name": "Ревью/label",
+        "description": "",
+        "remote": false,
+        "type": "TEXT",
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 14,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 20
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        },
+        "paragraphSpacing": 0,
+        "paragraphIndent": 0,
+        "textCase": "ORIGINAL",
+        "textDecoration": "NONE",
+        "listSpacing": 0,
+        "hangingPunctuation": false,
+        "hangingList": false
+      },
+      {
+        "id": "S:aa2b0b262f869fb0466312de71edc34d67704bf5,",
+        "key": "aa2b0b262f869fb0466312de71edc34d67704bf5",
+        "name": "Ревью/small",
+        "description": "",
+        "remote": false,
+        "type": "TEXT",
+        "fontName": {
+          "family": "Inter",
+          "style": "Medium",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 500
+          }
+        },
+        "fontSize": 12,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 18
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        },
+        "paragraphSpacing": 0,
+        "paragraphIndent": 0,
+        "textCase": "ORIGINAL",
+        "textDecoration": "NONE",
+        "listSpacing": 0,
+        "hangingPunctuation": false,
+        "hangingList": false
+      },
+      {
+        "id": "S:f4c351c524ab44328565da76f41d5b53db1b57b1,",
+        "key": "f4c351c524ab44328565da76f41d5b53db1b57b1",
+        "name": "Ревью/kpi",
+        "description": "",
+        "remote": false,
+        "type": "TEXT",
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 32,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 40
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        },
+        "paragraphSpacing": 0,
+        "paragraphIndent": 0,
+        "textCase": "ORIGINAL",
+        "textDecoration": "NONE",
+        "listSpacing": 0,
+        "hangingPunctuation": false,
+        "hangingList": false
+      }
+    ],
+    "effect": [],
+    "grid": []
+  },
+  "observed": {
+    "colors": [
+      {
+        "hex": "#122945",
+        "r": 0.07058823853731155,
+        "g": 0.16078431904315948,
+        "b": 0.2705882489681244,
+        "opacity": 1
+      },
+      {
+        "hex": "#133e85",
+        "r": 0.07450980693101883,
+        "g": 0.24313725531101227,
+        "b": 0.5215686559677124,
+        "opacity": 1
+      },
+      {
+        "hex": "#185bcc",
+        "r": 0.0941176488995552,
+        "g": 0.35686275362968445,
+        "b": 0.800000011920929,
+        "opacity": 1
+      },
+      {
+        "hex": "#404040",
+        "r": 0.250980406999588,
+        "g": 0.250980406999588,
+        "b": 0.250980406999588,
+        "opacity": 1
+      },
+      {
+        "hex": "#455f7c",
+        "r": 0.2705882489681244,
+        "g": 0.37254902720451355,
+        "b": 0.48627451062202454,
+        "opacity": 1
+      },
+      {
+        "hex": "#536c85",
+        "r": 0.32549020648002625,
+        "g": 0.42352941632270813,
+        "b": 0.5215686559677124,
+        "opacity": 1
+      },
+      {
+        "hex": "#808080",
+        "r": 0.501960813999176,
+        "g": 0.501960813999176,
+        "b": 0.501960813999176,
+        "opacity": 1
+      },
+      {
+        "hex": "#865315",
+        "r": 0.5254902243614197,
+        "g": 0.32549020648002625,
+        "b": 0.08235294371843338,
+        "opacity": 1
+      },
+      {
+        "hex": "#929292",
+        "r": 0.572549045085907,
+        "g": 0.572549045085907,
+        "b": 0.572549045085907,
+        "opacity": 1
+      },
+      {
+        "hex": "#9e9e9e",
+        "r": 0.6196078658103943,
+        "g": 0.6196078658103943,
+        "b": 0.6196078658103943,
+        "opacity": 1
+      },
+      {
+        "hex": "#acacac",
+        "r": 0.6745098233222961,
+        "g": 0.6745098233222961,
+        "b": 0.6745098233222961,
+        "opacity": 1
+      },
+      {
+        "hex": "#b9d9ff",
+        "r": 0.7254902124404907,
+        "g": 0.8509804010391235,
+        "b": 1,
+        "opacity": 1
+      },
+      {
+        "hex": "#bababa",
+        "r": 0.729411780834198,
+        "g": 0.729411780834198,
+        "b": 0.729411780834198,
+        "opacity": 1
+      },
+      {
+        "hex": "#cccccc",
+        "r": 0.800000011920929,
+        "g": 0.800000011920929,
+        "b": 0.800000011920929,
+        "opacity": 1
+      },
+      {
+        "hex": "#d8d8d8",
+        "r": 0.8470588326454163,
+        "g": 0.8470588326454163,
+        "b": 0.8470588326454163,
+        "opacity": 1
+      },
+      {
+        "hex": "#d8e4ef",
+        "r": 0.8470588326454163,
+        "g": 0.8941176533699036,
+        "b": 0.9372549057006836,
+        "opacity": 1
+      },
+      {
+        "hex": "#dbdbdb",
+        "r": 0.8588235378265381,
+        "g": 0.8588235378265381,
+        "b": 0.8588235378265381,
+        "opacity": 1
+      },
+      {
+        "hex": "#e2e2e2",
+        "r": 0.886274516582489,
+        "g": 0.886274516582489,
+        "b": 0.886274516582489,
+        "opacity": 1
+      },
+      {
+        "hex": "#e4f0ff",
+        "r": 0.8941176533699036,
+        "g": 0.9411764740943909,
+        "b": 1,
+        "opacity": 1
+      },
+      {
+        "hex": "#e7e7e7",
+        "r": 0.9058823585510254,
+        "g": 0.9058823585510254,
+        "b": 0.9058823585510254,
+        "opacity": 1
+      },
+      {
+        "hex": "#eeeeee",
+        "r": 0.9333333373069763,
+        "g": 0.9333333373069763,
+        "b": 0.9333333373069763,
+        "opacity": 1
+      },
+      {
+        "hex": "#f4f8fc",
+        "r": 0.95686274766922,
+        "g": 0.9725490212440491,
+        "b": 0.9882352948188782,
+        "opacity": 1
+      },
+      {
+        "hex": "#f6f6f6",
+        "r": 0.9647058844566345,
+        "g": 0.9647058844566345,
+        "b": 0.9647058844566345,
+        "opacity": 1
+      },
+      {
+        "hex": "#fff1d6",
+        "r": 1,
+        "g": 0.9450980424880981,
+        "b": 0.8392156958580017,
+        "opacity": 1
+      },
+      {
+        "hex": "#ffffff",
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "opacity": 1
+      }
+    ],
+    "fonts": [
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 22,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 30
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Medium",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 500
+          }
+        },
+        "fontSize": 12,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 18
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 14,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 20
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 34,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 42
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Regular",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 400
+          }
+        },
+        "fontSize": 15,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 24
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 17,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 26
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 32,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 40
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 16,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 24
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Regular",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 400
+          }
+        },
+        "fontSize": 14,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 21
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 13,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 16
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 20,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 24
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Regular",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 400
+          }
+        },
+        "fontSize": 12,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 16
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 21,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 26
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 50,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 60
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      }
+    ]
+  },
+  "notes": [
+    "Локальные variables/styles экспортируются по документу, независимо от области экранов.",
+    "Variable aliases содержат id; внешние библиотечные токены не разрешаются.",
+    "observed — найденные в выбранных узлах значения, не именованные Figma tokens."
+  ]
+}

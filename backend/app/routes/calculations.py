@@ -1,4 +1,4 @@
-"""Snapshot selection, saved FRT results and HTMX details."""
+"""Snapshot selection, saved metrics and HTMX details."""
 
 from typing import Annotated
 
@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db.connection import get_engine
 from app.services.calculations import CalculationService
 from app.services.snapshots import SnapshotService
-from app.views import templates, timeline
+from app.views import metric_groups, templates, timeline
 
 router = APIRouter(
     prefix="/calculations", include_in_schema=False, default_response_class=HTMLResponse
@@ -64,7 +64,7 @@ def launch_calculation(
     if not valid_id(snapshot_id) or not valid_id(profile_version_id):
         return error(request, "Выберите готовый снимок и версию профиля.", 400)
     try:
-        run_id = CalculationService(engine).run_frt(
+        run_id = CalculationService(engine).run_all(
             int(snapshot_id), int(profile_version_id)
         )
     except ValueError:
@@ -93,7 +93,14 @@ def calculation(request: Request, engine: Database, run_id: int) -> HTMLResponse
     if result is None:
         return error(request, "Расчёт не найден или ещё не завершён.")
     return templates.TemplateResponse(
-        request, "pages/maturity.html", {"result": result}
+        request,
+        "pages/maturity.html",
+        {
+            "result": result,
+            "groups": metric_groups(result.metrics),
+            "missing_count": sum(m.raw_value is None for m in result.metrics.values()),
+            "frt_only": result.metrics.keys() == {"FRT"},
+        },
     )
 
 

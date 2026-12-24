@@ -1,30 +1,62 @@
 {% extends "base.html" %}
-{% from "partials/values.html" import value, coverage %}
 {% block title %}Метрики · Расчёт №{{ result.run.id }}{% endblock %}
 {% block content %}
-  {% set metric = result.metric %}
-  <h1>Метрики</h1>
-  <p class="lead">Расчёт №{{ result.run.id }} · Снимок №{{ result.run.snapshot_id }}</p>
-  <dl class="card facts">
-    <div><dt>Срез, UTC</dt><dd>{{ result.snapshot.cutoff_at|instant }}</dd></div>
-    <div><dt>Профиль оценки</dt><dd>{{ result.profile.display_name }} · v{{ result.profile.version_number }}</dd></div>
-    <div><dt>Версия алгоритма</dt><dd>{{ result.run.engine_version }}</dd></div>
-  </dl>
-  <details class="card group" open>
-    <summary><span class="group-code">S</span> Скорость {{ icon('down') }}</summary>
-    <div class="metric-head" aria-hidden="true"><span>Метрика</span><span>Медиана</span><span>Охват</span></div>
-    {% set frt_url = url_for('frt_details', run_id=result.run.id) %}
-    <a id="frt" class="metric-row" href="{{ frt_url }}" hx-get="{{ frt_url }}" hx-target="#metric-panel"
-       hx-sync="this:drop" aria-haspopup="dialog" aria-controls="metric-panel">
-      <span class="metric-name"><b>FRT</b> Первый отклик</span>
-      <strong><span class="mobile-label">Медиана</span>{{ value(metric.raw_value, metric.raw_reason) }}</strong>
-      <span class="coverage"><span class="mobile-label">Охват</span>{{ coverage(metric) }}
-        {% if metric.coverage_total %}<progress value="{{ metric.coverage_used }}" max="{{ metric.coverage_total }}" aria-label="Охват FRT"></progress>{% endif %}
-      </span>
-      {{ icon('arrow') }}
-    </a>
-    <p class="hint">Выберите FRT, чтобы посмотреть время отклика и события каждого PR.</p>
-  </details>
+  <div class="result-title">
+    <h1>Метрики</h1>
+    {% if not frt_only %}
+      <p class="metric-counts">Всего <b>{{ result.metrics|length }}</b> <span>Пропуски <b>{{ missing_count }}</b></span></p>
+    {% endif %}
+  </div>
+  {% if frt_only %}
+    <p class="legacy">В этот расчёт входила только FRT. Чтобы увидеть остальные метрики, <a href="{{ url_for('new_calculation') }}">запустите новый расчёт</a> по тому же снимку.</p>
+  {% else %}
+    <p class="result-lead">Показатели в четырёх группах. Выберите FRT, чтобы проверить расчёт по событиям PR.</p>
+  {% endif %}
+  <div class="metrics">
+    <table aria-label="Исходные значения метрик">
+      <thead>
+        <tr>
+          <th scope="col">Код</th>
+          <th scope="col">Группа</th>
+          <th scope="col">Метрика</th>
+          <th scope="col" class="metric-value">Факт</th>
+          <th scope="col" class="metric-coverage">Охват</th>
+          <th scope="col">Основание</th>
+        </tr>
+      </thead>
+      {% for group, name, rows in groups %}
+        <tbody data-group="{{ group }}">
+          {% for row in rows %}
+            <tr class="metric-row" data-metric="{{ row.code }}">
+              <th scope="row">
+                {% if row.code == 'FRT' %}
+                  {% set frt_url = url_for('frt_details', run_id=result.run.id) %}
+                  <a id="frt" href="{{ frt_url }}" hx-get="{{ frt_url }}" hx-target="#metric-panel"
+                     hx-sync="this:drop" aria-haspopup="dialog" aria-controls="metric-panel"
+                     aria-label="FRT · {{ row.name }}. Открыть расчёт по PR">{{ row.code }}</a>
+                {% else %}
+                  {{ row.code }}
+                {% endif %}
+              </th>
+              {% if loop.first %}
+                <th scope="rowgroup"><h2>{{ group }} · {{ name }}</h2></th>
+              {% else %}
+                <td class="metric-group">{{ name }}</td>
+              {% endif %}
+              <td class="metric-name">{{ row.name }}{% if row.note %}<small>{{ row.note }}</small>{% endif %}</td>
+              <td class="metric-value"><span class="mobile-label">Факт</span>{{ row.value if row.value is not none else '—' }}</td>
+              <td class="metric-coverage"><span class="mobile-label">Охват</span>{{ row.coverage }}</td>
+              <td class="metric-status">{% if row.value is none %}<span class="missing">{{ row.status }}</span>{% else %}{{ row.status }}{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  <footer class="result-foot">
+    <span>«—» означает пропуск. Нулевое значение показано числом.</span>
+    <span>Срез {{ result.snapshot.cutoff_at|instant }} UTC · Алгоритм {{ result.run.engine_version }}</span>
+  </footer>
   <p class="feedback" role="status"></p>
   <dialog id="metric-panel" aria-labelledby="metric-title"></dialog>
   <dialog id="pr-panel" aria-labelledby="pr-title"></dialog>

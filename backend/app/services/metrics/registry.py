@@ -1,5 +1,7 @@
 """The raw MVP metric catalog, deliberately independent of scoring and weights."""
 
+from dataclasses import dataclass
+
 from app.services.metrics.common import Context, Metric
 from app.services.metrics.coverage import coverage_impact, line_coverage
 from app.services.metrics.quality import defect_quality, review_quality
@@ -11,20 +13,84 @@ from app.services.metrics.timing import (
 )
 from app.services.metrics.workload import backlog, participation
 
-# Stored alongside each result so historical values remain interpretable.
+GROUP_NAMES = {"S": "Скорость", "Q": "Качество", "W": "Нагрузка", "C": "Покрытие"}
+
+
+@dataclass(frozen=True)
+class MetricDefinition:
+    group: str
+    name: str
+    unit: str
+    coverage_unit: str
+    formula: str
+
+
+# In display order. Units and formulas are also saved with every run.
 CATALOG = {
-    "RCT": ("seconds", "pr", "median(merged_at - pr_created_at)"),
-    "FRT": ("seconds", "pr", "median(first_response_at - pr_created_at)"),
-    "TTM": ("seconds", "pr", "median(merged_at - last_active_approval_at)"),
-    "DDR": ("percent", "defects", "100 * review / (review + production)"),
-    "BER": ("defects_per_100_pr", "pr", "100 * escaped / observed_prs"),
-    "RR": ("percent", "pr", "100 * reviewed_new_revision / cohort"),
-    "CAR": ("percent", "pr", "100 * approved_without_change_request / cohort"),
-    "RU": ("ratio", "participants", "1 - population_stddev(load) / mean(load)"),
-    "RB": ("pr_count", "pr", "count(ready_open_without_response)"),
-    "AR": ("participants_per_pr", "pr", "sum(distinct_participants_per_pr) / cohort"),
-    "RC": ("percent", "pr", "100 * viewed_lines / changed_lines"),
-    "TCI": (
+    "RCT": MetricDefinition(
+        "S", "До слияния", "seconds", "pr", "median(merged_at - pr_created_at)"
+    ),
+    "FRT": MetricDefinition(
+        "S",
+        "Первый отклик",
+        "seconds",
+        "pr",
+        "median(first_response_at - pr_created_at)",
+    ),
+    "TTM": MetricDefinition(
+        "S",
+        "После одобрения",
+        "seconds",
+        "pr",
+        "median(merged_at - last_active_approval_at)",
+    ),
+    "DDR": MetricDefinition(
+        "Q",
+        "Выявление дефектов",
+        "percent",
+        "defects",
+        "100 * review / (review + production)",
+    ),
+    "BER": MetricDefinition(
+        "Q",
+        "Пропущенные дефекты",
+        "defects_per_100_pr",
+        "pr",
+        "100 * escaped / observed_prs",
+    ),
+    "RR": MetricDefinition(
+        "Q", "Повторное ревью", "percent", "pr", "100 * reviewed_new_revision / cohort"
+    ),
+    "CAR": MetricDefinition(
+        "Q",
+        "Принятие без доработок",
+        "percent",
+        "pr",
+        "100 * approved_without_change_request / cohort",
+    ),
+    "RU": MetricDefinition(
+        "W",
+        "Равномерность участия",
+        "ratio",
+        "participants",
+        "1 - population_stddev(load) / mean(load)",
+    ),
+    "RB": MetricDefinition(
+        "W", "Очередь по ветке", "pr_count", "pr", "count(ready_open_without_response)"
+    ),
+    "AR": MetricDefinition(
+        "W",
+        "Участники на PR",
+        "participants_per_pr",
+        "pr",
+        "sum(distinct_participants_per_pr) / cohort",
+    ),
+    "RC": MetricDefinition(
+        "C", "Просмотр кода", "percent", "pr", "100 * viewed_lines / changed_lines"
+    ),
+    "TCI": MetricDefinition(
+        "C",
+        "Покрытие тестами",
         "percentage_points",
         "report_pairs",
         "mean(after_percent - before_percent)",

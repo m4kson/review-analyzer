@@ -80,7 +80,7 @@ def _store(
             )
         )
     for code, result in metrics.items():
-        unit, coverage_unit, formula = CATALOG[code]
+        definition = CATALOG[code]
         limitation = result.coverage_reason
         if result.coverage_status != "complete" and not limitation:
             limitation = result.reason or (
@@ -107,9 +107,9 @@ def _store(
                 calculation_details={
                     "methodology": METHODOLOGY,
                     "rules": asdict(ctx.rules) | {"ru_population": population},
-                    "unit": unit,
-                    "coverage_unit": coverage_unit,
-                    "formula": formula,
+                    "unit": definition.unit,
+                    "coverage_unit": definition.coverage_unit,
+                    "formula": definition.formula,
                     **result.details,
                 },
             )
@@ -215,7 +215,7 @@ class CalculationService:
             ).one()
 
     def run_frt(self, snapshot_id: int, profile_version_id: int) -> int:
-        """Compatibility entry point used by the FRT page. New runs store all metrics."""
+        """Compatibility entry point for callers of the original FRT service."""
         return self.run_all(snapshot_id, profile_version_id)
 
     def run_all(self, snapshot_id: int, profile_version_id: int) -> int:
@@ -300,7 +300,7 @@ class CalculationService:
                 )
             )
 
-            # The step 05 templates still consume the FRT projection exclusively.
+            # Keep the FRT projection for the metric and PR panels.
             frt = {f.observation.pr_number: f for f in observations["FRT"]}
             prs = {}
             for pr, title in session.execute(

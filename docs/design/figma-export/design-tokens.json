@@ -747,44 +747,6 @@
             "wght": 600
           }
         },
-        "fontSize": 17,
-        "lineHeight": {
-          "unit": "PIXELS",
-          "value": 26
-        },
-        "letterSpacing": {
-          "unit": "PERCENT",
-          "value": 0
-        }
-      },
-      {
-        "fontName": {
-          "family": "Inter",
-          "style": "Semi Bold",
-          "variationSettings": {
-            "slnt": 0,
-            "wght": 600
-          }
-        },
-        "fontSize": 14,
-        "lineHeight": {
-          "unit": "PIXELS",
-          "value": 20
-        },
-        "letterSpacing": {
-          "unit": "PERCENT",
-          "value": 0
-        }
-      },
-      {
-        "fontName": {
-          "family": "Inter",
-          "style": "Semi Bold",
-          "variationSettings": {
-            "slnt": 0,
-            "wght": 600
-          }
-        },
         "fontSize": 22,
         "lineHeight": {
           "unit": "PIXELS",
@@ -808,6 +770,25 @@
         "lineHeight": {
           "unit": "PIXELS",
           "value": 18
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 14,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 20
         },
         "letterSpacing": {
           "unit": "PERCENT",
@@ -861,10 +842,10 @@
             "wght": 600
           }
         },
-        "fontSize": 50,
+        "fontSize": 17,
         "lineHeight": {
           "unit": "PIXELS",
-          "value": 60
+          "value": 26
         },
         "letterSpacing": {
           "unit": "PERCENT",
@@ -884,6 +865,139 @@
         "lineHeight": {
           "unit": "PIXELS",
           "value": 40
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 16,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 24
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Regular",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 400
+          }
+        },
+        "fontSize": 14,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 21
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 13,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 16
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 20,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 24
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Regular",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 400
+          }
+        },
+        "fontSize": 12,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 16
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 21,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 26
+        },
+        "letterSpacing": {
+          "unit": "PERCENT",
+          "value": 0
+        }
+      },
+      {
+        "fontName": {
+          "family": "Inter",
+          "style": "Semi Bold",
+          "variationSettings": {
+            "slnt": 0,
+            "wght": 600
+          }
+        },
+        "fontSize": 50,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 60
         },
         "letterSpacing": {
           "unit": "PERCENT",

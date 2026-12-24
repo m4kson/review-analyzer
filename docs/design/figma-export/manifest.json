@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "exporterVersion": "1.0.0",
-  "exportedAt": "2026-12-24T06:46:14.687Z",
+  "exportedAt": "2026-12-24T07:06:24.222Z",
   "document": {
     "name": "PR analizer"
   },
@@ -16,501 +16,240 @@
   },
   "pages": [
     {
-      "id": "0:1",
-      "name": "Ревью · Проектирование интерфейса"
+      "id": "46:247",
+      "name": "Ревью 2.0"
     }
   ],
   "screens": [
     {
-      "id": "5:2",
-      "name": "Компоненты · Знаки и действия",
-      "type": "FRAME",
-      "width": 740,
-      "height": 210,
-      "files": {
-        "json": "screens/компоненты-знаки-и-действия--5-2.json",
-        "png": "screens/компоненты-знаки-и-действия--5-2.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "6:2",
-      "name": "Экран / overview / Сводка ревью",
+      "id": "47:247",
+      "name": "new  /  Проект и период",
       "type": "FRAME",
       "width": 1320,
       "height": 852,
       "files": {
-        "json": "screens/экран-overview-сводка-ревью--6-2.json",
-        "png": "screens/экран-overview-сводка-ревью--6-2.png"
+        "json": "screens/new-проект-и-период--47-247.json",
+        "png": "screens/new-проект-и-период--47-247.png"
       },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
     },
     {
-      "id": "7:15",
-      "name": "Экран / finding / Задержка первого отклика",
+      "id": "47:351",
+      "name": "snap  /  Выбор снимка",
       "type": "FRAME",
       "width": 1320,
       "height": 852,
       "files": {
-        "json": "screens/экран-finding-задержка-первого-отклика--7-15.json",
-        "png": "screens/экран-finding-задержка-первого-отклика--7-15.png"
+        "json": "screens/snap-выбор-снимка--47-351.json",
+        "png": "screens/snap-выбор-снимка--47-351.png"
       },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
     },
     {
-      "id": "7:110",
-      "name": "Экран / pr / Fix prepare-release-pr script",
+      "id": "48:269",
+      "name": "settings  /  Параметры метрик",
       "type": "FRAME",
       "width": 1320,
       "height": 852,
       "files": {
-        "json": "screens/экран-pr-fix-prepare-release-pr-script--7-110.json",
-        "png": "screens/экран-pr-fix-prepare-release-pr-script--7-110.png"
+        "json": "screens/settings-параметры-метрик--48-269.json",
+        "png": "screens/settings-параметры-метрик--48-269.png"
       },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
     },
     {
-      "id": "7:219",
-      "name": "Экран / pr2 / Cherry-pick release 8.3.5",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-pr2-cherry-pick-release-8-3-5--7-219.json",
-        "png": "screens/экран-pr2-cherry-pick-release-8-3-5--7-219.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "7:313",
-      "name": "Экран / snap / Проекты и снимки",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-snap-проекты-и-снимки--7-313.json",
-        "png": "screens/экран-snap-проекты-и-снимки--7-313.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "7:398",
-      "name": "Экран / import / Подготовка снимка",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-import-подготовка-снимка--7-398.json",
-        "png": "screens/экран-import-подготовка-снимка--7-398.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "7:480",
-      "name": "Экран / list / Реестр pull request",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-list-реестр-pull-request--7-480.json",
-        "png": "screens/экран-list-реестр-pull-request--7-480.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "7:572",
-      "name": "Экран / queue / Очередь первого отклика",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-queue-очередь-первого-отклика--7-572.json",
-        "png": "screens/экран-queue-очередь-первого-отклика--7-572.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "9:105",
-      "name": "Экран / metrics / Каталог метрик",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-metrics-каталог-метрик--9-105.json",
-        "png": "screens/экран-metrics-каталог-метрик--9-105.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "9:261",
-      "name": "Экран / mature / Оценка зрелости",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-mature-оценка-зрелости--9-261.json",
-        "png": "screens/экран-mature-оценка-зрелости--9-261.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "9:362",
-      "name": "Экран / profile / Профиль оценки",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-profile-профиль-оценки--9-362.json",
-        "png": "screens/экран-profile-профиль-оценки--9-362.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "9:448",
-      "name": "Экран / decision / Предложить меру",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-decision-предложить-меру--9-448.json",
-        "png": "screens/экран-decision-предложить-меру--9-448.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "9:528",
-      "name": "Экран / saved / Дежурство по первому отклику",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-saved-дежурство-по-первому-отклику--9-528.json",
-        "png": "screens/экран-saved-дежурство-по-первому-отклику--9-528.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "9:607",
-      "name": "Экран / journal / Журнал решений",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-journal-журнал-решений--9-607.json",
-        "png": "screens/экран-journal-журнал-решений--9-607.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "9:687",
-      "name": "Экран / compare / Сравнение периодов",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-compare-сравнение-периодов--9-687.json",
-        "png": "screens/экран-compare-сравнение-периодов--9-687.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "9:789",
-      "name": "Экран / report / Отчёт по пилотной оценке",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 852,
-      "files": {
-        "json": "screens/экран-report-отчёт-по-пилотной-оценке--9-789.json",
-        "png": "screens/экран-report-отчёт-по-пилотной-оценке--9-789.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "10:207",
-      "name": "02 · Руководство по типографике",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 939,
-      "files": {
-        "json": "screens/02-руководство-по-типографике--10-207.json",
-        "png": "screens/02-руководство-по-типографике--10-207.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "10:261",
-      "name": "03 · Цветовая палитра",
-      "type": "FRAME",
-      "width": 1320,
-      "height": 939,
-      "files": {
-        "json": "screens/03-цветовая-палитра--10-261.json",
-        "png": "screens/03-цветовая-палитра--10-261.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "11:207",
+      "id": "130:365",
       "name": "01 · Скетчи основных сценариев",
       "type": "FRAME",
       "width": 1790,
       "height": 922,
       "files": {
-        "json": "screens/01-скетчи-основных-сценариев--11-207.json",
-        "png": "screens/01-скетчи-основных-сценариев--11-207.png"
+        "json": "screens/01-скетчи-основных-сценариев--130-365.json",
+        "png": "screens/01-скетчи-основных-сценариев--130-365.png"
       },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
     },
     {
-      "id": "12:207",
-      "name": "Экран / compareok / Динамика первого отклика",
+      "id": "48:408",
+      "name": "weights  /  Веса и полнота данных",
       "type": "FRAME",
       "width": 1320,
       "height": 852,
       "files": {
-        "json": "screens/экран-compareok-динамика-первого-отклика--12-207.json",
-        "png": "screens/экран-compareok-динамика-первого-отклика--12-207.png"
+        "json": "screens/weights-веса-и-полнота-данных--48-408.json",
+        "png": "screens/weights-веса-и-полнота-данных--48-408.png"
       },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
     },
     {
-      "id": "12:299",
-      "name": "Экран / export / Подготовка выгрузки",
+      "id": "48:510",
+      "name": "editF  /  Настройка FRT",
       "type": "FRAME",
       "width": 1320,
       "height": 852,
       "files": {
-        "json": "screens/экран-export-подготовка-выгрузки--12-299.json",
-        "png": "screens/экран-export-подготовка-выгрузки--12-299.png"
+        "json": "screens/editf-настройка-frt--48-510.json",
+        "png": "screens/editf-настройка-frt--48-510.png"
       },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
     },
     {
-      "id": "12:389",
-      "name": "Экран / method / Как рассчитана оценка FRT",
+      "id": "48:585",
+      "name": "progress  /  Выполняется расчёт",
       "type": "FRAME",
       "width": 1320,
       "height": 852,
       "files": {
-        "json": "screens/экран-method-как-рассчитана-оценка-frt--12-389.json",
-        "png": "screens/экран-method-как-рассчитана-оценка-frt--12-389.png"
+        "json": "screens/progress-выполняется-расчёт--48-585.json",
+        "png": "screens/progress-выполняется-расчёт--48-585.png"
       },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "49:304",
+      "name": "mi  /  Частичный индекс",
+      "type": "FRAME",
+      "width": 1320,
+      "height": 852,
+      "files": {
+        "json": "screens/mi-частичный-индекс--49-304.json",
+        "png": "screens/mi-частичный-индекс--49-304.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "49:429",
+      "name": "full  /  Полный индекс",
+      "type": "FRAME",
+      "width": 1320,
+      "height": 852,
+      "files": {
+        "json": "screens/full-полный-индекс--49-429.json",
+        "png": "screens/full-полный-индекс--49-429.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "49:555",
+      "name": "calc  /  Полнота и интервал MI",
+      "type": "FRAME",
+      "width": 1320,
+      "height": 852,
+      "files": {
+        "json": "screens/calc-полнота-и-интервал-mi--49-555.json",
+        "png": "screens/calc-полнота-и-интервал-mi--49-555.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "49:656",
+      "name": "calcF  /  Формула полного индекса",
+      "type": "FRAME",
+      "width": 1320,
+      "height": 852,
+      "files": {
+        "json": "screens/calcf-формула-полного-индекса--49-656.json",
+        "png": "screens/calcf-формула-полного-индекса--49-656.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "50:341",
+      "name": "table  /  Метрики",
+      "type": "FRAME",
+      "width": 1320,
+      "height": 852,
+      "files": {
+        "json": "screens/table-метрики--50-341.json",
+        "png": "screens/table-метрики--50-341.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "50:511",
+      "name": "tableF  /  Метрики",
+      "type": "FRAME",
+      "width": 1320,
+      "height": 852,
+      "files": {
+        "json": "screens/tablef-метрики--50-511.json",
+        "png": "screens/tablef-метрики--50-511.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "50:665",
+      "name": "missing  /  Недоступные метрики",
+      "type": "FRAME",
+      "width": 1320,
+      "height": 852,
+      "files": {
+        "json": "screens/missing-недоступные-метрики--50-665.json",
+        "png": "screens/missing-недоступные-метрики--50-665.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "130:582",
+      "name": "Компоненты · Знаки и действия",
+      "type": "FRAME",
+      "width": 740,
+      "height": 210,
+      "files": {
+        "json": "screens/компоненты-знаки-и-действия--130-582.json",
+        "png": "screens/компоненты-знаки-и-действия--130-582.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "130:598",
+      "name": "02 · Руководство по типографике",
+      "type": "FRAME",
+      "width": 1320,
+      "height": 939,
+      "files": {
+        "json": "screens/02-руководство-по-типографике--130-598.json",
+        "png": "screens/02-руководство-по-типографике--130-598.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
+    },
+    {
+      "id": "130:646",
+      "name": "03 · Цветовая палитра",
+      "type": "FRAME",
+      "width": 1320,
+      "height": 939,
+      "files": {
+        "json": "screens/03-цветовая-палитра--130-646.json",
+        "png": "screens/03-цветовая-палитра--130-646.png"
+      },
+      "pageId": "46:247",
+      "pageName": "Ревью 2.0"
     }
   ],
-  "components": [
-    {
-      "id": "5:6",
-      "name": "Знак/overview",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-overview--5-6.json",
-        "png": "components/знак-overview--5-6.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:9",
-      "name": "Знак/snap",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-snap--5-9.json",
-        "png": "components/знак-snap--5-9.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:12",
-      "name": "Знак/list",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-list--5-12.json",
-        "png": "components/знак-list--5-12.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:15",
-      "name": "Знак/queue",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-queue--5-15.json",
-        "png": "components/знак-queue--5-15.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:18",
-      "name": "Знак/metrics",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-metrics--5-18.json",
-        "png": "components/знак-metrics--5-18.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:21",
-      "name": "Знак/mature",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-mature--5-21.json",
-        "png": "components/знак-mature--5-21.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:24",
-      "name": "Знак/profile",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-profile--5-24.json",
-        "png": "components/знак-profile--5-24.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:27",
-      "name": "Знак/journal",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-journal--5-27.json",
-        "png": "components/знак-journal--5-27.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:30",
-      "name": "Знак/compare",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-compare--5-30.json",
-        "png": "components/знак-compare--5-30.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:33",
-      "name": "Знак/report",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-report--5-33.json",
-        "png": "components/знак-report--5-33.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:36",
-      "name": "Знак/arrow",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-arrow--5-36.json",
-        "png": "components/знак-arrow--5-36.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:39",
-      "name": "Знак/brand",
-      "type": "COMPONENT",
-      "width": 20,
-      "height": 20,
-      "files": {
-        "json": "components/знак-brand--5-39.json",
-        "png": "components/знак-brand--5-39.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:40",
-      "name": "Кнопка/primary",
-      "type": "COMPONENT",
-      "width": 95,
-      "height": 40,
-      "files": {
-        "json": "components/кнопка-primary--5-40.json",
-        "png": "components/кнопка-primary--5-40.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    },
-    {
-      "id": "5:42",
-      "name": "Кнопка/secondary",
-      "type": "COMPONENT",
-      "width": 95,
-      "height": 40,
-      "files": {
-        "json": "components/кнопка-secondary--5-42.json",
-        "png": "components/кнопка-secondary--5-42.png"
-      },
-      "pageId": "0:1",
-      "pageName": "Ревью · Проектирование интерфейса"
-    }
-  ],
+  "components": [],
   "assets": [],
   "designTokens": "design-tokens.json",
   "warnings": "warnings.json",
   "counts": {
-    "screens": 23,
-    "components": 14,
+    "screens": 17,
+    "components": 0,
     "assets": 0,
     "warnings": 0
   }

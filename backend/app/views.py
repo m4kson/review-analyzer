@@ -1,4 +1,4 @@
-"""Presentation of stored FRT values and decisions. No metric computation."""
+"""Presentation of stored metric values and decisions. No metric computation."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -7,7 +7,9 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
+from app.db.models import MetricResult
 from app.services.calculations import PRResult
+from app.services.metrics.registry import CATALOG, GROUP_NAMES
 from app.services.snapshots import SnapshotHistory
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
@@ -74,6 +76,166 @@ def duration(seconds: Decimal) -> str:
         value = format(rest.normalize(), "f").replace(".", ",")
         parts.append(f"{value} с")
     return " ".join(parts)
+
+
+# Explanations for the raw and coverage statuses emitted by the metric services.
+METRIC_REASONS = {
+    "unknown_population": "Общий объём данных неизвестен",
+    "empty_population": "Нет участников для расчёта",
+    "missing_observations": "Есть данные только для части выборки",
+    "missing_intervals": "Не для всех PR удалось измерить время",
+    "incomplete_history": "История неполная для части PR",
+    "zero_denominator": "Нет данных для знаменателя",
+    "no_merged_pr": "Нет слитых PR",
+    "unknown_merge": "Слияние не подтверждено",
+    "unknown_merge_branch": "Неизвестна ветка слияния",
+    "different_merge_branch": "Данные о ветке слияния расходятся",
+    "invalid_merge_time": "Некорректное время слияния",
+    "conflicting_merge": "Данные о слиянии расходятся",
+    "no_active_approval": "Нет действующего одобрения",
+    "incomplete_reviews": "История ревью неполная",
+    "incomplete_dismissals": "История отмен одобрений неполная",
+    "ambiguous_dismissal": "Неизвестно, какое одобрение отменено",
+    "unknown_approval_state": "Нельзя подтвердить действие одобрения",
+    "invalid_dismissal_time": "Отмена предшествует одобрению",
+    "defect_register_unavailable": "Нет данных о подтверждённых дефектах",
+    "unknown_defect_attribution": "Не удалось связать дефекты с PR",
+    "missing_production_history": "Нет данных о наблюдении за эксплуатацией",
+    "incomplete_defect_history": "История дефектов неполная",
+    "zero_mean": "Средняя нагрузка равна нулю",
+    "unknown_roster": "Состав команды не подтверждён",
+    "participant_not_in_roster": "В составе команды есть не все участники ревью",
+    "incomplete_participation": "История участия неполная",
+    "incomplete_queue": "История очереди по ветке неполная",
+    "unknown_readiness": "Не для всех PR известна готовность к ревью",
+    "missing_line_log": "Нет журнала просмотра строк",
+    "incomplete_line_coverage": "Неполные данные о строках или их просмотре",
+    "missing_report_pair": "Нет пары отчётов о покрытии",
+    "missing_report": "Нет действительного отчёта о покрытии",
+    "unverified_integration": "Версии до и после слияния не подтверждены",
+    "merge_sha_mismatch": "Версия в отчёте не совпадает с версией слияния",
+    "incomparable_reports": "Отчёты о покрытии несопоставимы",
+    "report_not_available_at_cutoff": "На дату среза отчёты недоступны",
+    "missing": "Нет пары отчётов о покрытии",
+    "ambiguous": "Нельзя однозначно выбрать пару отчётов",
+    "incomparable": "Отчёты о покрытии несопоставимы",
+}
+STATUS_LABELS = {
+    "source_missing": "Источник данных недоступен",
+    "incomplete_source": "Недостаточно данных для расчёта",
+    "invalid_data": "Противоречие в исходных данных",
+    "no_observation": "Нет подходящих событий",
+    "zero_denominator": "Знаменатель равен нулю",
+}
+UNITS = {
+    "percent": " %",
+    "defects_per_100_pr": " на 100 PR",
+    "ratio": "",
+    "pr_count": " PR",
+    "participants_per_pr": " чел. на PR",
+    "percentage_points": " п. п.",
+}
+
+
+def metric_value(value: Decimal, unit: str) -> str:
+    if unit == "seconds":
+        return duration(value)
+    # Keep a small non-zero measurement distinguishable from a measured zero.
+    rounded = round(value, 3)
+    number = format(rounded or value, "f")
+    if "." in number:
+        number = number.rstrip("0").rstrip(".")
+    return number.replace(".", ",") + UNITS[unit]
+
+
+def metric_coverage(metric: MetricResult) -> str:
+    unit = metric.calculation_details.get(
+        "coverage_unit", CATALOG[metric.metric_code].coverage_unit
+    )
+    used, total = metric.coverage_used, metric.coverage_total
+    forms = {
+        "pr": ("PR", "PR", "PR"),
+        "defects": ("дефект", "дефекта", "дефектов"),
+        "participants": ("участник", "участника", "участников"),
+        "report_pairs": ("пара отчётов", "пары отчётов", "пар отчётов"),
+    }
+    one, few, many = forms[unit]
+    if total is not None:
+        # «из» requires a genitive noun even for a single item.
+        noun = few if total % 10 == 1 and total % 100 != 11 else many
+        return f"{used} из {total} {noun}"
+    noun = many
+    if not 11 <= used % 100 <= 14:
+        if used % 10 == 1:
+            noun = one
+        elif 2 <= used % 10 <= 4:
+            noun = few
+    return f"{used} {noun} · всего неизвестно"
+
+
+def metric_status(metric: MetricResult) -> str:
+    if metric.raw_value is not None:
+        if metric.coverage_status == "partial":
+            return "Частичный охват"
+        if metric.coverage_status == "unknown":
+            return REASONS.get(metric.coverage_reason, "Охват неизвестен")
+        return "Рассчитано"
+    code = metric.raw_reason
+    if metric.metric_code == "FRT" and code in REASONS:
+        return REASONS[code]
+    if code == "zero_denominator":
+        return {
+            "DDR": "Нет подтверждённых дефектов",
+            "BER": "Нет PR с известным наблюдением",
+            "RC": "Нет изменённых строк",
+        }.get(metric.metric_code, "В выборке нет подходящих PR")
+    return (
+        METRIC_REASONS.get(code)
+        or REASONS.get(code)
+        or STATUS_LABELS.get(metric.raw_status, "Нет данных")
+    )
+
+
+@dataclass(frozen=True)
+class MetricRow:
+    code: str
+    name: str
+    value: str | None
+    coverage: str
+    status: str
+    note: str | None
+
+
+def metric_groups(
+    metrics: dict[str, MetricResult],
+) -> list[tuple[str, str, list[MetricRow]]]:
+    """Project saved results in catalog order, without inventing legacy rows."""
+    groups = {}
+    for code, definition in CATALOG.items():
+        if code not in metrics:
+            continue
+        metric = metrics[code]
+        details = metric.calculation_details
+        note = details.get("approximation")
+        if code == "RU":
+            note = {
+                "observed_active": "Активные участники",
+                "full_roster": "Весь состав команды",
+            }.get(details.get("population"))
+        value = None
+        if metric.raw_value is not None:
+            value = metric_value(metric.raw_value, details.get("unit", definition.unit))
+        groups.setdefault(definition.group, []).append(
+            MetricRow(
+                code,
+                definition.name,
+                value,
+                metric_coverage(metric),
+                metric_status(metric),
+                note,
+            )
+        )
+    return [(key, GROUP_NAMES[key], rows) for key, rows in groups.items()]
 
 
 def instant(value: datetime) -> str:

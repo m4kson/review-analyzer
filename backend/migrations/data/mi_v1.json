@@ -1,0 +1,116 @@
+{
+  "version": "mi/1.0",
+  "thresholds": {
+    "group": "0.5",
+    "metrics": 2,
+    "model": "0.75",
+    "groups": 3,
+    "full": "1"
+  },
+  "groups": {
+    "S": "0.45",
+    "Q": "0.25",
+    "W": "0.20",
+    "C": "0.10"
+  },
+  "metrics": {
+    "RCT": {
+      "unit": "hours",
+      "kind": "decrease",
+      "weight": "1/3",
+      "partial": true,
+      "T": "24",
+      "U": "168"
+    },
+    "FRT": {
+      "unit": "hours",
+      "kind": "decrease",
+      "weight": "1/3",
+      "partial": true,
+      "T": "24",
+      "U": "192"
+    },
+    "TTM": {
+      "unit": "hours",
+      "kind": "decrease",
+      "weight": "1/3",
+      "partial": true,
+      "T": "4",
+      "U": "48"
+    },
+    "DDR": {
+      "unit": "percent",
+      "kind": "increase",
+      "weight": "1/4",
+      "partial": true,
+      "L": "30",
+      "T": "90"
+    },
+    "BER": {
+      "unit": "defects_per_100_pr",
+      "kind": "decrease",
+      "weight": "1/4",
+      "partial": true,
+      "T": "0",
+      "U": "10"
+    },
+    "RR": {
+      "unit": "percent",
+      "kind": "decrease",
+      "weight": "1/4",
+      "partial": true,
+      "T": "0",
+      "U": "100"
+    },
+    "CAR": {
+      "unit": "percent",
+      "kind": "increase",
+      "weight": "1/4",
+      "partial": true,
+      "L": "0",
+      "T": "100"
+    },
+    "RU": {
+      "unit": "ratio",
+      "kind": "increase",
+      "weight": "1/3",
+      "partial": true,
+      "L": "0",
+      "T": "1"
+    },
+    "RB": {
+      "unit": "pr_count",
+      "kind": "decrease",
+      "weight": "1/3",
+      "partial": true,
+      "T": "5",
+      "U": "25"
+    },
+    "AR": {
+      "unit": "participants_per_pr",
+      "kind": "interval",
+      "weight": "1/3",
+      "partial": true,
+      "L": "1",
+      "A": "2",
+      "B": "3",
+      "U": "5"
+    },
+    "RC": {
+      "unit": "percent",
+      "kind": "increase",
+      "weight": "1/2",
+      "partial": true,
+      "L": "0",
+      "T": "100"
+    },
+    "TCI": {
+      "unit": "percentage_points",
+      "kind": "increase",
+      "weight": "1/2",
+      "partial": true,
+      "L": "-2",
+      "T": "0"
+    }
+  }
+}

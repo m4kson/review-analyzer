@@ -1,5 +1,6 @@
-"""Atomic raw metric publication and detached reads of the stored evidence."""
+"""Atomic metric and maturity publication and detached reads of the stored evidence."""
 
+import json
 from dataclasses import asdict, dataclass, field
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from app.db.models import (
     CalculationPR,
     CalculationPRParticipant,
     EvaluationProfile,
+    MaturityResult,
     MetricObservation,
     MetricResult,
     ObservationEventLink,
@@ -21,10 +23,12 @@ from app.db.models import (
 )
 from app.services.metrics.common import Context, Metric
 from app.services.metrics.frt import METHODOLOGY, Rules
+from app.services.metrics.maturity import aggregate, decimal
 from app.services.metrics.registry import CATALOG, calculate_all
+from app.services.profiles import VERSION, edited, publish, validate
 from app.services.snapshots import SnapshotService
 
-ENGINE_VERSION = "raw-metrics/1.0"
+ENGINE_VERSION = "raw-metrics/1.0+mi/1.0"
 
 
 @dataclass
@@ -58,18 +62,20 @@ class Calculation:
     metrics: dict[str, MetricResult]
     observations: dict[str, list[StoredFinding]]
     participants: list[CalculationPRParticipant]
+    maturity: dict | None = None
 
 
 def _store(
     session: Session,
     run: AnalysisRun,
-    ctx: Context,
+    ctx: Context | None,
     population: str,
     metrics: dict[str, Metric],
+    report: dict,
 ) -> None:
     if metrics.keys() != CATALOG.keys():
         raise ValueError("Incomplete metric catalog")
-    for n, item in ctx.frt.observations.items():
+    for n, item in ctx.frt.observations.items() if ctx else ():
         session.add(
             CalculationPR(
                 run_id=run.id,
@@ -81,6 +87,7 @@ def _store(
         )
     for code, result in metrics.items():
         definition = CATALOG[code]
+        decision = report["rows"][code]
         limitation = result.coverage_reason
         if result.coverage_status != "complete" and not limitation:
             limitation = result.reason or (
@@ -95,6 +102,10 @@ def _store(
                 run_id=run.id,
                 profile_version_id=run.profile_version_id,
                 metric_code=code,
+                score=decimal(decision["score"]),
+                admitted=decision["admitted"],
+                normalization_status=decision["normalization"],
+                admission_reason=decision["reason"],
                 raw_value=result.value,
                 raw_status=result.status,
                 raw_reason=result.reason,
@@ -106,7 +117,9 @@ def _store(
                 coverage_reason=limitation,
                 calculation_details={
                     "methodology": METHODOLOGY,
-                    "rules": asdict(ctx.rules) | {"ru_population": population},
+                    "rules": asdict(ctx.rules) | {"ru_population": population}
+                    if ctx
+                    else {},
                     "unit": definition.unit,
                     "coverage_unit": definition.coverage_unit,
                     "formula": definition.formula,
@@ -115,6 +128,21 @@ def _store(
             )
         )
     session.flush()
+    model = report["model"]
+    session.add(
+        MaturityResult(
+            run_id=run.id,
+            methodology_version=VERSION,
+            status=model["status"],
+            completeness=decimal(model["k"]),
+            lower_bound=decimal(model["low"]),
+            upper_bound=decimal(model["high"]),
+            value=decimal(model["value"]),
+            report=json.loads(json.dumps(report, default=str)),
+        )
+    )
+    if ctx is None:
+        return
     for n, item in ctx.cohort.items():
         for actor_id, event in item.participants.items():
             session.add(
@@ -193,6 +221,12 @@ class CalculationService:
             available = []
             for version in versions:
                 try:
+                    if (
+                        "scoring" not in version.rules
+                        or version.origin == "educational"
+                    ):
+                        continue
+                    validate(version.rules["scoring"])
                     Rules.from_profile(version)
                 except ValueError:
                     continue
@@ -200,13 +234,13 @@ class CalculationService:
             return available
 
     def default_profile_version_id(self) -> int:
-        """The demonstration version installed by migration 0002_frt."""
+        """The demonstration version installed by migration 0004_maturity."""
         with self._sessions() as session:
             return session.scalars(
                 select(ProfileVersion.id)
                 .join(EvaluationProfile)
                 .where(
-                    EvaluationProfile.name == "FRT",
+                    EvaluationProfile.name == "MI",
                     ProfileVersion.version_number == 1,
                     ProfileVersion.status == "published",
                     ProfileVersion.origin == "demonstration",
@@ -218,18 +252,37 @@ class CalculationService:
         """Compatibility entry point for callers of the original FRT service."""
         return self.run_all(snapshot_id, profile_version_id)
 
-    def run_all(self, snapshot_id: int, profile_version_id: int) -> int:
+    def run_all(
+        self, snapshot_id: int, profile_version_id: int, fields: dict | None = None
+    ) -> int:
         history = self._snapshots.get(snapshot_id)
-        if history is None or history.snapshot.origin not in ("github", "fixture"):
+        if history is None or history.snapshot.origin not in (
+            "github",
+            "fixture",
+            "educational",
+        ):
             raise ValueError("Expected a ready PR snapshot")
         with self._sessions.begin() as session:
             profile = session.get(ProfileVersion, profile_version_id)
             if profile is None or profile.status != "published":
                 raise ValueError("Expected a published profile version")
+            educational = history.snapshot.origin == "educational"
+            if (
+                educational != (profile.origin == "educational")
+                or "scoring" not in profile.rules
+            ):
+                raise ValueError("Incompatible profile")
+            policy = profile.rules["scoring"]
+            if fields is not None:
+                if educational:
+                    raise ValueError("Fixed educational scores")
+                policy = edited(policy, fields)
+                profile = publish(session, profile, policy)
+            validate(policy)
             rules = Rules.from_profile(profile)
             run = AnalysisRun(
                 snapshot_id=snapshot_id,
-                profile_version_id=profile_version_id,
+                profile_version_id=profile.id,
                 request_key=uuid4(),
                 engine_version=ENGINE_VERSION,
                 status="running",
@@ -237,9 +290,22 @@ class CalculationService:
             )
             session.add(run)
             session.flush()
-            ctx = Context.build(history, rules)
-            metrics = calculate_all(ctx, profile.ru_population)
-            _store(session, run, ctx, profile.ru_population, metrics)
+            if educational:
+                supplied = history.snapshot.selection_rule["scores"]
+                ctx = None
+                metrics = {
+                    c: Metric(
+                        [], None, 0, None, status="no_observation", reason="educational"
+                    )
+                    for c in CATALOG
+                }
+            else:
+                supplied = None
+                ctx = Context.build(history, rules)
+                metrics = calculate_all(ctx, profile.ru_population)
+            report = aggregate(policy, metrics, supplied)
+            report["policy"] = policy
+            _store(session, run, ctx, profile.ru_population, metrics, report)
             session.flush()
             run.status = "succeeded"
             run.finished_at = func.clock_timestamp()
@@ -322,4 +388,7 @@ class CalculationService:
                 metrics,
                 observations,
                 participants,
+                session.scalar(
+                    select(MaturityResult.report).where(MaturityResult.run_id == run_id)
+                ),
             )

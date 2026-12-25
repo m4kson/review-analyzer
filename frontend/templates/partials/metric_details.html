@@ -1,17 +1,21 @@
 {% from "partials/icons.html" import icon %}
 {% from "partials/values.html" import value, coverage %}
-{% set metric = result.metric %}
+{% set metric = result.metrics[code] %}
 {% set rules = metric.calculation_details.rules %}
 <header class="panel-top">
-  <span class="section-label">S · Скорость</span>
-  <a href="{{ url_for('calculation', run_id=result.run.id) }}#frt" class="close" data-close aria-label="Закрыть панель FRT">{{ icon('close') }}</a>
+  <span class="section-label">{{ catalog[code].group }} · {{ group_names[catalog[code].group] }}</span>
+  <a href="{{ url_for('calculation', run_id=result.run.id) }}#{{ code|lower }}" class="close" data-close aria-label="Закрыть панель {{ code }}">{{ icon('close') }}</a>
 </header>
 <div class="panel-content">
-  <h2 id="metric-title">FRT · Первый отклик</h2>
+  <h2 id="metric-title">{{ code }} · {{ row.name }}</h2>
+  {% if report %}{% include 'partials/score.html' %}{% endif %}
+  {% if code=='FRT' and result.snapshot.origin!='educational' %}
+  {% if not report %}
   <div class="summary">
     <div><span>Медиана</span><strong>{{ value(metric.raw_value, metric.raw_reason) }}</strong></div>
     <div><span>Охват</span><strong>{{ coverage(metric) }}</strong></div>
   </div>
+  {% endif %}
   <h3>Правило расчёта</h3>
   <p>Для каждого PR берём время от создания до первого подходящего публичного отклика. Итог — медиана измеренных интервалов.</p>
   <div class="formula">{{ icon('clock') }} FRT = медиана(t отклика − t создания)</div>
@@ -36,5 +40,6 @@
       <p>В снимке нет PR.</p>
     {% endfor %}
   </div>
+  {% endif %}
   <p class="feedback" role="status"></p>
 </div>

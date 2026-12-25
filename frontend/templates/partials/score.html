@@ -1,0 +1,50 @@
+{% set r=report.rows[code] %}
+{% set rule=report.policy.metrics[code] %}
+{% set study=result.snapshot.origin=='educational' %}
+<div class="summary">
+  <div><span>{{ 'Источник' if study else 'Факт' }}</span><strong>{{ 'Таблица 6' if study else row.value or '—' }}</strong></div>
+  <div><span>Балл</span><strong>{{ r.score|num(5) }}</strong></div>
+</div>
+{% if study %}
+  <p>Учебные данные · {{ result.profile.origin_details }}. В учебном примере доступны только агрегированные данные. Нормализация не применяется.</p>
+{% else %}
+  <p>Цель {{ rule|target }}. {% for k in bounds[rule.kind] %}{{ k }} = {{ rule[k]|replace('.',',') }} {{ units[rule.unit] }}{{ ', ' if not loop.last }}{% endfor %}.</p>
+  <p>Охват {{ row.coverage }} · {{ row.status }}{% if row.note %} · {{ row.note }}{% endif %}</p>
+  <p>Частичный охват по профилю — {{ 'допускать' if rule.partial else 'исключать' }}.</p>
+  <p>{{ functions[rule.kind] }}. Ограничиваем балл шкалой [0, 1].</p>
+  {% if metric.raw_value is not none %}
+    <div class="formula">{{ rule|substitution(metric.raw_value) }}</div>
+    <p>Балл ≈ {{ r.score|num(6) }}.</p>
+  {% endif %}
+  {% if metric.numerator is not none %}<p>Числитель {{ metric.numerator|string|replace('.',',') }} · Знаменатель {{ metric.denominator|string|replace('.',',') if metric.denominator is not none else '—' }}</p>{% endif %}
+{% endif %}
+<p class="{{ 'missing' if not r.admitted }}">{{ 'Допущено' if r.admitted else 'Не допущено' }} · {{ admissions[r.reason] }}</p>
+{% if not r.admitted %}
+  <p>Нужны данные — {{ 'готовый балл' if study else sources[code] }}. Пропуск увеличивает ширину диапазона MI на {{ r.mi_weight|num(6) }} ({{ r.mi_weight|pct }} веса).</p>
+{% endif %}
+<h3>Веса и вклады</h3>
+<table class="audit-table">
+  <thead><tr><th>Уровень</th><th>Исходный вес</th><th>Эфф. вес</th><th>Вклад в оценку</th></tr></thead>
+  <tbody>
+    <tr><th>Группа {{ r.group }}</th><td>{{ r.weight }} · {{ r.weight|pct }}</td><td>{{ r.group_effective|pct }}</td><td>{{ r.group_contribution|num(6) }}</td></tr>
+    <tr><th>MI</th><td>{{ r.mi_weight|pct }}</td><td>{{ r.mi_effective|pct }}</td><td>{{ r.mi_contribution|num(6) }}</td></tr>
+  </tbody>
+</table>
+{% if r.admitted %}
+  <p>Вклад в B ≈ {{ r.weight }} × {{ r.score|num(6) }} ≈ {{ r.known|num(6) }}. Вес группы {{ report.groups[r.group].weight|pct }}.</p>
+  <p>Эффективный вес равен исходному весу на этом уровне, делённому на полноту. При отсутствии опубликованной оценки её вклад и эффективный вес не показаны.</p>
+{% endif %}
+{% if code!='FRT' and not study %}
+  <h3>Основания расчёта</h3>
+  <p>{{ sources[code] }}</p>
+  <p><code>{{ metric.calculation_details.formula }}</code></p>
+  {% if code=='RB' %}<p>В видимой части очереди {{ metric.calculation_details.visible_backlog }} ожидают ответа. Классифицировано {{ metric.calculation_details.classified_prs }} из {{ metric.calculation_details.visible_prs }} PR.</p>{% endif %}
+  <ul>{% for item in result.observations[code] %}
+    {% set obs=item.observation %}
+    <li>{% if obs.pr_number %}PR #{{ obs.pr_number }}{% else %}{{ obs.observation_key }}{% endif %} · {{ obs.observed_value|string|replace('.',',') if obs.observed_value is not none else obs.reason_code|reason }}
+    {% if obs.details.pr_numbers %} · PR {{ obs.details.pr_numbers|join(', ') }}{% endif %}
+    {% if obs.details.before_sha %}<small> · {{ obs.details.before_sha }} → {{ obs.details.after_sha }}</small>{% endif %}
+    {% if obs.details.before_percent is defined %}<small> · {{ obs.details.after_percent|replace('.',',') }} % − {{ obs.details.before_percent|replace('.',',') }} %</small>{% endif %}
+    {% for e in item.events %}<small> · {{ actions.get(e.event.event_kind, 'Событие') }} #{{ e.event.id }}</small>{% endfor %}</li>
+  {% else %}<li>Нет наблюдений</li>{% endfor %}</ul>
+{% endif %}

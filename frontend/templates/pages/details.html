@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Детали FRT{% endblock %}
+{% block title %}{{ "Детали " ~ code if code is defined else "События PR" }}{% endblock %}
 {% block content %}
   <section class="card standalone">
     {% include fragment %}

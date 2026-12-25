@@ -471,6 +471,35 @@ class CalculationPR(Base):
     )
 
 
+class MaturityResult(Base):
+    __tablename__ = "maturity_results"
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("analysis_runs.id"), primary_key=True
+    )
+    methodology_version: Mapped[str] = mapped_column(
+        ForeignKey("methodology_versions.version")
+    )
+    status: Mapped[str]
+    completeness: Mapped[Decimal] = mapped_column(FINITE_NUMERIC)
+    lower_bound: Mapped[Decimal] = mapped_column(FINITE_NUMERIC)
+    upper_bound: Mapped[Decimal] = mapped_column(FINITE_NUMERIC)
+    value: Mapped[Decimal | None] = mapped_column(FINITE_NUMERIC)
+    report: Mapped[dict[str, Any]]
+    __table_args__ = (
+        CheckConstraint("status in ('full','partial','insufficient','empty')"),
+        CheckConstraint("completeness between 0 and 1"),
+        CheckConstraint("(status in ('full','partial')) = (value is not null)"),
+        CheckConstraint(
+            "lower_bound>=0 and lower_bound<=upper_bound and upper_bound<=1"
+        ),
+        CheckConstraint("value between lower_bound and upper_bound"),
+        CheckConstraint("abs(upper_bound-lower_bound+completeness-1)<1e-24"),
+        CheckConstraint(
+            "jsonb_typeof(report)='object' and report ?& array['rows','groups','model','policy']"
+        ),
+    )
+
+
 class MetricResult(Base):
     __tablename__ = "metric_results"
 
@@ -487,6 +516,10 @@ class MetricResult(Base):
     coverage_total: Mapped[int | None]
     coverage_reason: Mapped[str | None]
     calculation_details: Mapped[dict[str, Any]]
+    score: Mapped[Decimal | None] = mapped_column(FINITE_NUMERIC)
+    normalization_status: Mapped[str | None]
+    admitted: Mapped[bool | None]
+    admission_reason: Mapped[str | None]
 
     __table_args__ = (
         ForeignKeyConstraint(
@@ -496,6 +529,16 @@ class MetricResult(Base):
         CheckConstraint(
             "metric_code in ('RCT','FRT','TTM','DDR','BER','RR','CAR','RU','RB','AR','RC','TCI')",
             name="metric_codes",
+        ),
+        CheckConstraint("score between 0 and 1"),
+        CheckConstraint(
+            """(normalization_status IS NULL AND score IS NULL AND admitted IS NULL AND admission_reason IS NULL)
+            OR (normalization_status IS NOT NULL AND admitted IS NOT NULL AND admission_reason IS NOT NULL
+              AND (NOT admitted OR score IS NOT NULL)
+              AND ((normalization_status='computed' AND raw_value IS NOT NULL AND score IS NOT NULL)
+                OR (normalization_status='supplied' AND raw_value IS NULL AND score IS NOT NULL)
+                OR (normalization_status='missing_raw' AND raw_value IS NULL AND score IS NULL)))""",
+            name="metric_normalization",
         ),
         CheckConstraint("denominator >= 0"),
         CheckConstraint(

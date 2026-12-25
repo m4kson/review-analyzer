@@ -145,6 +145,83 @@ uv run --locked python -m alembic check
 docker compose --env-file .env.example down
 ```
 
+## Импорт публичной истории GitHub
+
+Понадобятся доступ к GitHub REST API и локальный PostgreSQL. Для небольшой
+проверки можно оставить `GITHUB_TOKEN` пустым. Для авторизованного запуска
+задайте его в окружении серверного процесса или в корневом `.env`.
+Не помещайте токен в URL, аргументы команды, `.env.example` или Git.
+
+Из корня проекта выполните следующие команды.
+
+```sh
+docker compose --env-file .env.example up -d --wait postgres
+(cd backend && uv sync --locked && uv run --locked python -m alembic upgrade head && \
+  uv run --locked python -m app.cli.import_github pallets/itsdangerous \
+    --branch main --from 2026-07-02 --to 2026-07-04 \
+    --cutoff 2026-07-07T23:59:59Z --queue-since 2026-06-25)
+```
+
+Команда сохраняет новый снимок, читает его по ID, закрывает HTTP-клиент
+и запускает расчёт с демонстрационным профилем. Она выводит ID снимка,
+состояния источников и адрес результата. Для просмотра адреса запустите
+Uvicorn по инструкции выше. При повторном импорте ID будут другими.
+
+Даты создания PR включены по UTC. У среза укажите часовой пояс.
+Параметр `--queue-since` ограничивает поиск старых открытых PR.
+При усечённой истории итоговый RB по ветке недоступен. Без параметра
+просматривается весь список PR проекта, что может исчерпать квоту.
+При длительном ограничении API команда сообщает источник, страницу,
+номер PR при наличии и время следующей попытки в UTC. Автоматического
+возобновления в этой версии нет.
+
+### Вызов из Python
+
+Запустите `uv run --locked python` из `backend/` после миграций.
+Вместо `owner/repo` также принимается HTTPS-ссылка на проект.
+
+```python
+from datetime import date, datetime
+from app.db.connection import get_engine
+from app.integrations.github import GitHubClient
+from app.services.github_import import import_snapshot
+from app.services.selection import Selection
+
+selection = Selection(
+    branch="main",
+    period_from=date(2026, 7, 2),
+    period_to=date(2026, 7, 4),
+    cutoff_at=datetime.fromisoformat("2026-07-07T23:59:59Z"),
+    queue_since=date(2026, 6, 25),
+)
+with GitHubClient() as client:
+    history = import_snapshot(get_engine(), client, "https://github.com/pallets/itsdangerous", selection)
+
+print(history.snapshot.id, history.snapshot.selection_rule)
+```
+
+Для подготовки данных без записи в базу используйте
+`app.services.github_import.collect(client, repository, selection)`.
+Чтобы прочитать уже сохранённый снимок без GitHub, выполните в Python
+следующий код и введите его ID.
+
+```python
+from app.db.connection import get_engine
+from app.services.snapshots import SnapshotService
+
+history = SnapshotService(get_engine()).get(int(input("ID снимка > ")))
+if history is None:
+    print("Готовый снимок не найден")
+else:
+    for number, pr in history.prs.items():
+        print(number, pr.card.scope, pr.card.cutoff_state, len(pr.events))
+        print({k: (s.status, s.reason_code) for k, s in pr.sources.items()})
+```
+
+Для повторного расчёта по этому же ID используйте следующий раздел.
+[Контракт импорта и ограничения GitHub](docs/architecture/github_import.md)
+содержат правила отбора, источники метрик и результат контрольного запуска.
+
 ## Расчёт 12 метрик по готовому снимку
 
 При запущенной БД после `alembic upgrade head` откройте `uv run --locked python`
@@ -242,6 +319,15 @@ docker compose --env-file .env.example up -d --wait postgres && (cd backend && R
 
 ```sh
 RUN_POSTGRES_TESTS=1 uv run --locked python -m pytest -q tests/test_maturity.py tests/integration/test_maturity_service.py
+```
+
+Для проверки импорта из `backend/` выполните команды ниже. Обе используют
+локальные HTTP-ответы без токена и доступа к GitHub. Вторая команда
+создаёт отдельную тестовую базу и повторяет расчёт при закрытом HTTP-клиенте.
+
+```sh
+uv run --locked python -m pytest -q tests/unit
+RUN_POSTGRES_TESTS=1 uv run --locked python -m pytest -q tests/integration/test_github_snapshot.py
 ```
 
 Синтетические проверки всех 12 метрик собраны в `tests/test_raw_metrics.py`.

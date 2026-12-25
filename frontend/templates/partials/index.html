@@ -1,0 +1,102 @@
+{% set m=report.model %}
+{% set study=result.snapshot.origin=='educational' %}
+{% set titles={'full':'Полный расчёт','partial':'Частичная оценка','insufficient':'Недостаточно данных','empty':'Нет доступных баллов'} %}
+{% set statuses={'full':'Полная','partial':'Частичная','insufficient':'Недостаточно данных','empty':'Группа недоступна'} %}
+{% macro cause(a,model=false) -%}
+  {% if 'weight' in a.reasons %}Полнота ниже {{ '75' if model else '50' }} %.{% endif %}
+  {% if 'count' in a.reasons %}{{ 'Нужно минимум три группы с оценкой.' if model else 'Нужно минимум две метрики независимо от веса.' }}{% endif %}
+{%- endmacro %}
+{% macro bar(x) %}<meter value="{{ x|num(6)|replace(',', '.') }}" min="0" max="1"></meter>{% endmacro %}
+<section id="index">
+  <div class="result-title">
+    <h1>Индекс зрелости</h1>
+    {% if not study %}<a class="secondary" href="{{ url_for('new_calculation') }}?snapshot_id={{ result.run.snapshot_id }}&amp;profile_version_id={{ result.profile.id }}">Изменить параметры</a>{% endif %}
+  </div>
+  <p class="lead">{% if study %}Учебные данные · {{ result.snapshot.educational_source }} · Готовые баллы из таблицы 6 статьи о зрелости{% else %}Ветка {{ result.snapshot.target_branch }} · {{ result.prs|length }} PR в снимке · Срез {{ result.snapshot.cutoff_at|instant }} UTC · {{ result.profile.display_name }} v{{ result.profile.version_number }}{% endif %}</p>
+  <div class="mi-top">
+    <article class="card hero">
+      <div class="ring" style="--arc:{{ (m.value or 0)|num(8)|replace(',', '.') }}turn"><div><strong>{{ m.value|num(2) }}</strong>MI</div></div>
+      <div>
+        <h2>{{ titles[m.status] }}</h2>
+        <p>Доступно {{ m.count }} из 12 метрик · {{ (m.count / 12)|pct }}</p>
+        <h3>Полнота модели {{ m.k|pct }}</h3>{{ bar(m.k) }}
+        <b>Возможный диапазон MI от {{ m.low|num }} до {{ m.high|num }}</b>
+      </div>
+    </article>
+    <aside class="card limitations">
+      <span class="chip{{ ' limited' if missing_count }}">{{ 'Пропуски · ' ~ missing_count if missing_count else 'Все данные' }}</span>
+      <h3>{{ 'Источники данных' if not missing_count else 'Что ограничивает оценку' }}</h3>
+      <p>Групп с оценкой {{ m.published }} из 4. {{ cause(m,true) }}
+        {% if m.status=='empty' %}Границы охватывают всю шкалу от 0 до 1.
+        {% elif missing_count %}Вне оценки — {% for c in catalog if not report.rows[c].admitted %}{{ c }}{{ ', ' if not loop.last }}{% endfor %}.
+        {% else %}{{ result.profile.origin_details }}{% endif %}</p>
+      {% if missing_count %}<a href="#missing">Показать пропуски {{ icon('arrow') }}</a>
+      {% else %}<a href="#metrics">Все метрики {{ icon('arrow') }}</a>{% endif %}
+    </aside>
+  </div>
+  <section class="card indices" aria-label="Групповые индексы и вклады в нижнюю границу MI">
+    <h3>Групповые индексы <small>Выберите группу для проверки расчёта</small></h3>
+    <div class="scroll">
+      <div class="index-line index-head"><span>Группа</span><span>Оценка</span><span>Вес в MI</span><span>Полнота</span><span>Метрики</span><span>Границы</span><span>Вклад в MIₘᵢₙ</span><span>Статус</span></div>
+      {% for g,name,rows in groups %}{% set a=report.groups[g] %}
+        <details>
+          <summary class="index-line">
+            <b>{{ g }}　{{ name }}</b>
+            <span>{{ a.value|num }} {{ bar(a.value or 0) }}</span>
+            <span>{{ a.weight|pct }}</span><span>{{ a.k|pct }}</span><span>{{ a.count }} из {{ a.total }}</span>
+            <span>{{ a.low|num }} – {{ a.high|num }}</span><span>{{ a.known|num(5) }}</span>
+            <span class="{{ 'missing' if a.status!='full' }}">{{ statuses[a.status] }}</span>
+          </summary>
+          <div class="group-proof">
+            <p>{{ cause(a) }} Известный вклад B = {{ a.low|num(5) }}. Вклад в нижнюю границу MI = w × B ≈ {{ a.known|num(5) }}.
+              {% if a.contribution is not none %}Вклад в опубликованный MI = w × B / K модели ≈ {{ a.contribution|num(5) }}.{% endif %} {% if a.value is not none %}Оценка B / K = {{ a.low|num(5) }} / {{ a.k|num(5) }} ≈ {{ a.value|num(5) }}.{% endif %}</p>
+            {% if a.status=='insufficient' and m.status=='partial' %}<p>У группы нет оценки. Допущенные баллы входят в частичный MI отдельно.</p>{% endif %}
+            <table><thead><tr><th>Метрика</th>{% if not study %}<th>Факт</th>{% endif %}<th>Балл</th><th>Вес в группе</th><th>Вклад в B</th><th>Эфф. вес в MI</th><th>Вклад в MI</th></tr></thead>
+              <tbody>{% for row in rows %}{% set c=row.code %}{% set r=report.rows[c] %}
+                <tr><td><a href="{{ url_for('score_details',run_id=result.run.id,code=c|lower) }}" hx-get="{{ url_for('score_details',run_id=result.run.id,code=c|lower) }}" hx-target="#metric-panel" aria-haspopup="dialog">{{ c }} · {{ catalog[c].name }}</a></td>{% if not study %}<td>{{ row.value or '—' }}</td>{% endif %}<td>{{ r.score|num }}{% if not r.admitted %}<small> · {{ 'пропуск' if r.score is none else 'исключён' }}</small>{% endif %}</td><td>{{ r.weight }}</td><td>{{ r.known|num(5) }}</td><td>{{ r.mi_effective|pct }}</td><td>{{ r.mi_contribution|num(5) }}</td></tr>
+              {% endfor %}</tbody>
+            </table>
+          </div>
+        </details>
+      {% endfor %}
+    </div>
+
+  </section>
+  <details class="card proof">
+    <summary>
+      <span>{{ 'Частичный MI рассчитан по доступным метрикам.' if m.status=='partial' else 'MI = wS × S + wQ × Q + wW × W + wC × C' if m.status=='full' else 'Показаны границы и вклады в нижнюю границу MI.' }}
+        <small>Уровень не установлен. Для подтверждения нужны свидетельства практик команды.</small>
+      </span>
+      <span>Как получен индекс {{ icon('arrow') }}</span>
+    </summary>
+    <p>K = Σ w × K группы = {% for g in group_names %}{{ report.groups[g].weight|num(3) }} × {{ report.groups[g].k|num(5) }}{{ ' + ' if not loop.last }}{% endfor %} ≈ {{ m.k|num(6) }}</p>
+    <p>MI min = Σ w × B = {% for g in group_names %}{{ report.groups[g].weight|num(3) }} × {{ report.groups[g].low|num(5) }}{{ ' + ' if not loop.last }}{% endfor %} ≈ {{ m.low|num(6) }}</p>
+    <p>MI max = MI min + 1 − K ≈ {{ m.high|num(6) }}. Ширина диапазона {{ m.width|num(6) }}.</p>
+    {% if m.value is not none %}<h3>{% if m.status=='full' %}MI = wS × S + wQ × Q + wW × W + wC × C{% else %}Частичный MI = MI min / K{% endif %} ≈ {{ m.low|num(6) }} / {{ m.k|num(6) }} ≈ {{ m.value|num(6) }}</h3>{% endif %}
+    {% if m.value is not none %}
+    <div class="operands">
+      {% if m.status=='partial' %}
+        <div>Вклад с исходными весами<b>{{ m.low|num(5) }}</b></div> ÷
+        <div>Полнота по весам<b>{{ m.k|num(5) }}</b></div> ≈
+        <div>Частичный MI<b>{{ m.value|num(5) }}</b></div>
+      {% else %}
+        <div>Сумма вкладов групп<b>{% for g in group_names %}{{ report.groups[g].known|num(5) }}{{ ' + ' if not loop.last }}{% endfor %} ≈ {{ m.value|num(5) }}</b></div>
+      {% endif %}
+    </div>
+    {% endif %}
+    <p>Границы получаются при подстановке 0 и 1 за каждый пропущенный балл. Диапазон отражает пропуски и не является статистическим доверительным интервалом.</p>
+    {% set t=report.policy.thresholds %}
+    <p>Экспериментальные пороги. Для группы нужны {{ t.group|pct }} веса и минимум {{ t.metrics }} метрики, для частичного MI — {{ t.model|pct }} веса и минимум {{ t.groups }} группы с оценкой. Полный MI требует {{ t.full|pct }} веса. Операции выполняются до округления.</p>
+    <small>{{ report.policy.version }} · {{ result.run.engine_version }} · {{ result.profile.origin_details }}</small>
+  </details>
+  <div class="card scale-card">
+    <h3>Возможный диапазон MI</h3>
+    <div class="scale"><span style="left:{{ m.low|num(8)|replace(',', '.')|float * 100 }}%;right:{{ 100 - m.high|num(8)|replace(',', '.')|float * 100 }}%"></span>
+      {% if m.value is not none %}<i style="left:{{ m.value|num(8)|replace(',', '.')|float * 100 }}%"></i>{% endif %}
+    </div>
+    <div class="scale-text">0 <b>{{ m.low|num }} – {{ m.high|num }}</b> 1</div>
+    {% if m.levels %}<p>По числовым границам профиля — L{{ m.levels[0] }}{% if m.levels[0]!=m.levels[1] %}–L{{ m.levels[1] }}{% endif %}. {% if m.levels[0]!=m.levels[1] %}Пропуски не позволяют выбрать один уровень.{% endif %}</p>{% endif %}
+
+    <a href="#metrics">Все метрики {{ icon('arrow') }}</a>
+  </div>
+</section>

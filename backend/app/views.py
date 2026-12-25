@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -10,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from app.db.models import MetricResult
 from app.services.calculations import PRResult
 from app.services.metrics.registry import CATALOG, GROUP_NAMES
+from app.services.profiles import FIELDS, GROUPS, KINDS, UNITS, number
 from app.services.snapshots import SnapshotHistory
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
@@ -63,7 +65,7 @@ ACTIONS = {
 
 
 def reason(code: str) -> str:
-    return REASONS.get(code, code or "Причина не указана")
+    return REASONS.get(code) or METRIC_REASONS.get(code) or "Причина не указана"
 
 
 def duration(seconds: Decimal) -> str:
@@ -80,6 +82,20 @@ def duration(seconds: Decimal) -> str:
 
 # Explanations for the raw and coverage statuses emitted by the metric services.
 METRIC_REASONS = {
+    "missing_diff": "Нет списка изменённых строк",
+    "unverified_diff": "Набор изменённых строк не подтверждён",
+    "incomplete_line_log": "Журнал просмотра неполный",
+    "unmapped_line": "Не удалось связать событие со строкой изменения",
+    "not_merged": "PR не слит",
+    "incomplete_actions": "История действий неполная",
+    "unknown_review_state": "Неизвестен статус ревью",
+    "unknown_revision": "Неизвестна версия кода",
+    "unknown_review_order": "Неизвестна последовательность ревью",
+    "unconfirmed_defect": "Дефект не подтверждён",
+    "outside_cohort": "Вне когорты",
+    "unknown_production_window": "Неизвестен период наблюдения за эксплуатацией",
+    "outside_production_window": "Вне периода наблюдения за эксплуатацией",
+    "conflicting_lifecycle": "Противоречие в жизненном цикле PR",
     "unknown_population": "Общий объём данных неизвестен",
     "empty_population": "Нет участников для расчёта",
     "missing_observations": "Есть данные только для части выборки",
@@ -127,7 +143,7 @@ STATUS_LABELS = {
     "no_observation": "Нет подходящих событий",
     "zero_denominator": "Знаменатель равен нулю",
 }
-UNITS = {
+RAW_UNITS = {
     "percent": " %",
     "defects_per_100_pr": " на 100 PR",
     "ratio": "",
@@ -145,7 +161,7 @@ def metric_value(value: Decimal, unit: str) -> str:
     number = format(rounded or value, "f")
     if "." in number:
         number = number.rstrip("0").rstrip(".")
-    return number.replace(".", ",") + UNITS[unit]
+    return number.replace(".", ",") + RAW_UNITS[unit]
 
 
 def metric_coverage(metric: MetricResult) -> str:
@@ -317,3 +333,109 @@ def timeline(history: SnapshotHistory, pr: PRResult) -> list[TimelineEntry]:
     if rows and rows[0].event_id is None:
         rows.sort(key=lambda row: (row.at is None, row.at))
     return rows
+
+
+def num(value, places=3):
+    if value is None:
+        return "—"
+    return format(Fraction(value), f".{places}f").replace(".", ",")
+
+
+def percent(value):
+    if value is None:
+        return "—"
+    exact = Fraction(value) * 100
+    rounded = round(exact, 2)
+    # A rounded threshold must not suggest a different publication decision.
+    prefix = ""
+    if rounded in (0, 50, 75, 100) and rounded != exact:
+        prefix = "< " if exact < rounded else "> "
+    return prefix + num(rounded, 2).rstrip("0").rstrip(",") + " %"
+
+
+def missing_weights(report):
+    """Order gaps by their stored share of the original model."""
+    return sorted(
+        (
+            (c, report["rows"][c]["mi_weight"])
+            for c in CATALOG
+            if not report["rows"][c]["admitted"]
+        ),
+        key=lambda item: -Fraction(item[1]),
+    )
+
+
+def target(rule):
+    unit = UNITS[rule["unit"]]
+    if rule["kind"] == "interval":
+        value = f"{rule['A']}–{rule['B']}"
+    else:
+        value = ("≤ " if rule["kind"] == "decrease" else "≥ ") + rule["T"]
+    return value.replace(".", ",") + " " + unit
+
+
+def substitution(rule, value):
+    if value is None:
+        return "Нет исходного значения"
+    x = Fraction(value)
+    fact = format(value, "f")
+    if "." in fact:
+        fact = fact.rstrip("0").rstrip(".")
+    if rule["unit"] == "hours":
+        x /= 3600
+        fact = f"({fact} / 3600)"
+    limits = {k: number(rule[k]) for k in FIELDS[rule["kind"]]}
+    if rule["kind"] == "interval" and limits["A"] <= x <= limits["B"]:
+        return f"{rule['A']} ≤ {fact} ≤ {rule['B']} → 1".replace(".", ",")
+    if rule["kind"] == "increase" or ("A" in limits and x < limits["A"]):
+        low, high = rule["L"], rule.get("T", rule.get("A"))
+        formula = f"(x − L) / ({'T' if 'T' in limits else 'A'} − L)"
+        expr = f"({fact} − ({low})) / ({high} − ({low}))"
+    else:
+        low, high = rule.get("T", rule.get("B")), rule["U"]
+        formula = f"(U − x) / (U − {'T' if 'T' in limits else 'B'})"
+        expr = f"({high} − {fact}) / ({high} − ({low}))"
+    return f"{formula} = {expr}".replace(".", ",")
+
+
+templates.env.filters.update(
+    num=num, pct=percent, target=target, substitution=substitution
+)
+templates.env.globals.update(
+    missing_weights=missing_weights,
+    functions={
+        "increase": "Рост · (x − L) / (T − L)",
+        "decrease": "Снижение · (U − x) / (U − T)",
+        "interval": "Интервал · 1 на [A, B], слева (x − L) / (A − L), справа (U − x) / (U − B)",
+    },
+    catalog=CATALOG,
+    group_names=GROUP_NAMES,
+    group_codes=GROUPS,
+    units=UNITS,
+    kinds=KINDS,
+    bounds=FIELDS,
+    sources={
+        "RCT": "События слияния в выбранную ветку",
+        "FRT": "Публичные отклики и история PR",
+        "TTM": "Одобрения, отмены и слияния",
+        "DDR": "Реестр подтверждённых дефектов",
+        "BER": "Дефекты и наблюдение за эксплуатацией",
+        "RR": "Ревью разных версий кода",
+        "CAR": "Одобрения и запросы доработки",
+        "RU": "Участники и их действия",
+        "RB": "Полная история очереди ветки",
+        "AR": "Действия участников ревью",
+        "RC": "Журнал просмотра и изменённые строки",
+        "TCI": "Сопоставимые отчёты до и после слияния",
+    },
+    admissions={
+        "measured": "Полный охват",
+        "empty_queue": "Полная история ветки, очередь пуста",
+        "partial_allowed": "Профиль допускает частичный охват с исходным весом",
+        "partial_excluded": "Профиль исключает частичный охват",
+        "unknown_coverage": "Не подтверждён охват",
+        "missing": "Нет исходного значения",
+        "supplied": "Готовый балл из статьи",
+        "withheld": "Искусственный пропуск",
+    },
+)

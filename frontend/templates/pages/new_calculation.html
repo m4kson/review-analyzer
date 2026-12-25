@@ -14,7 +14,7 @@
             {% for row in snapshots %}
               {% set s = row.snapshot %}
               <label class="choice">
-                <input type="radio" name="snapshot_id" value="{{ s.id }}" required {% if loop.first %}checked{% endif %}>
+                <input type="radio" name="snapshot_id" value="{{ s.id }}" required {% if fields.get("snapshot_id", snapshots[0].snapshot.id|string)==s.id|string %}checked{% endif %}>
                 <span class="choice-data">
                   <span class="repo"><strong>{{ s.repository_full_name }}</strong> <span class="chip">{{ s.target_branch }}</span></span>
                   <span>{{ s.period_from.strftime('%d.%m.%Y') }} — {{ s.period_to.strftime('%d.%m.%Y') }}</span>
@@ -39,31 +39,30 @@
         <label for="profile">Версия профиля</label>
         <select id="profile" name="profile_version_id" required>
           {% for item in profiles %}
-            <option value="{{ item.id }}">{{ item.display_name }} · v{{ item.version_number }} (№{{ item.id }})</option>
+            <option value="{{ item.id }}" {% if item.id==selected.id %}selected{% endif %}>{{ item.display_name }} · v{{ item.version_number }} (№{{ item.id }})</option>
           {% endfor %}
         </select>
-        {% for item in profiles %}
-          <div data-profile="{{ item.id }}" {% if not loop.first %}hidden{% endif %}>
-            {% if item.origin == "demonstration" %}<span class="chip">Демонстрационный</span>{% endif %}
-            <h3>Правила участия</h3>
-            <dl class="rules">
-              {% for label, excluded in [('Автор PR', item.exclude_author), ('Боты', item.exclude_bots), ('Черновики', item.draft_policy == 'exclude'), ('Общие комментарии', item.general_comment_policy == 'exclude' or 'issue_comment' not in item.rules.frt_event_kinds)] %}
-                <div><dt>{{ label }}</dt><dd>{{ 'Исключить' if excluded else 'Учитывать' }}</dd></div>
-              {% endfor %}
-            </dl>
-          </div>
-        {% endfor %}
+        {% set policy = selected.rules.scoring %}
+        {% if policy %}
+          <p class="hint">{{ selected.origin_details }}</p>
+          <h3>Веса групп</h3>
+          {% for g,name in group_names.items() %}
+          <div class="weight-line">{{ name }} <meter min="0" max="1" value="{{ policy.groups[g]|num(6)|replace(',', '.') }}"></meter><b>{{ policy.groups[g]|pct }}</b></div>
+          {% endfor %}
+          <button type="button" class="edit-link" aria-controls="profile-editor" hidden>Настроить профиль {{ icon('arrow') }}</button>
+        {% endif %}
       {% else %}
         <p>Нет опубликованных версий профиля.</p>
       {% endif %}
     </section>
+    {% if profiles and policy %}{% include 'partials/profile_form.html' %}{% endif %}
     <section class="card launch">
       <div>
-        <h3>12 метрик ревью</h3>
+        <h3>12 метрик и индекс зрелости</h3>
         <p>Скорость, качество, нагрузка и покрытие. Для пропусков укажем причину.</p>
       </div>
       <button class="primary" type="submit" {% if not snapshots or not profiles %}disabled{% endif %}>
-        <span>Рассчитать</span>{{ icon('arrow') }}<span class="busy">Рассчитываем…</span>
+        <span id="launch-label">Рассчитать</span>{{ icon('arrow') }}<span class="busy">Рассчитываем…</span>
       </button>
     </section>
   </form>

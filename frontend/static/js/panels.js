@@ -1,14 +1,5 @@
-const profile = document.querySelector("#profile");
-function showRules() {
-  for (const section of document.querySelectorAll("[data-profile]")) {
-    section.hidden = section.dataset.profile !== profile.value;
-  }
-}
-profile?.addEventListener("change", showRules);
-if (profile) showRules();
-
 const form = document.querySelector(".setup");
-const submit = form?.querySelector("button");
+const submit = form?.querySelector("[type=submit]");
 form?.addEventListener("submit", () => {
   submit.disabled = true;
   submit.setAttribute("aria-busy", "true");
@@ -18,7 +9,6 @@ window.addEventListener("pageshow", () => {
     submit.disabled = false;
     submit.removeAttribute("aria-busy");
   }
-  if (profile) showRules();
 });
 
 // Keep the first dialog mounted while the PR is open. Its scroll position

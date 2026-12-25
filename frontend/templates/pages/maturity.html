@@ -1,18 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Метрики · Расчёт №{{ result.run.id }}{% endblock %}
+{% block title %}{{ "Индекс зрелости" if report else "Метрики" }} · Расчёт №{{ result.run.id }}{% endblock %}
 {% block content %}
+  {% set study=result.snapshot.origin=='educational' %}
+  {% if report %}{% include 'partials/index.html' %}{% endif %}
+  <section id="metrics">
   <div class="result-title">
     <h1>Метрики</h1>
-    {% if not frt_only %}
+    {% if report %}
+      <div class="switch"><a href="#metrics">Все 12</a><a href="#missing">Пропуски {{ missing_count }}</a></div>
+    {% elif not frt_only %}
       <p class="metric-counts">Всего <b>{{ result.metrics|length }}</b> <span>Пропуски <b>{{ missing_count }}</b></span></p>
     {% endif %}
   </div>
   {% if frt_only %}
-    <p class="legacy">В этот расчёт входила только FRT. Чтобы увидеть остальные метрики, <a href="{{ url_for('new_calculation') }}">запустите новый расчёт</a> по тому же снимку.</p>
+    <p class="legacy">В этот расчёт входила только FRT. Чтобы увидеть остальные метрики, <a href="{{ url_for('new_calculation') }}?snapshot_id={{ result.run.snapshot_id }}">запустите новый расчёт</a> по тому же снимку.</p>
+  {% elif not report %}
+    <p class="legacy">В расчёте сохранены исходные значения без нормализации и MI. <a href="{{ url_for('new_calculation') }}?snapshot_id={{ result.run.snapshot_id }}">Новый расчёт</a></p>
+  {% elif study %}
+    <p class="result-lead">Учебные данные. В учебном примере доступны только агрегированные данные.</p>
   {% else %}
-    <p class="result-lead">Показатели в четырёх группах. Выберите FRT, чтобы проверить расчёт по событиям PR.</p>
+    <p class="result-lead">12 показателей в четырёх группах. Выберите строку, чтобы проверить расчёт.</p>
   {% endif %}
-  <div class="metrics">
+  {% if report and not missing_count %}<p id="no-gaps" hidden>Все баллы доступны.</p>{% endif %}
+  <div class="metrics{{ ' scored' if report }}">
     <table aria-label="Исходные значения метрик">
       <thead>
         <tr>
@@ -20,20 +30,23 @@
           <th scope="col">Группа</th>
           <th scope="col">Метрика</th>
           <th scope="col" class="metric-value">Факт</th>
-          <th scope="col" class="metric-coverage">Охват</th>
+          {% if report %}
+          <th scope="col">{{ 'Вес в MI' if study else 'Цель' }}</th><th scope="col">Балл</th>
+          {% else %}<th scope="col" class="metric-coverage">Охват</th>{% endif %}
           <th scope="col">Основание</th>
         </tr>
       </thead>
       {% for group, name, rows in groups %}
         <tbody data-group="{{ group }}">
           {% for row in rows %}
+            {% set r=report.rows[row.code] if report else none %}
             <tr class="metric-row" data-metric="{{ row.code }}">
               <th scope="row">
-                {% if row.code == 'FRT' %}
-                  {% set frt_url = url_for('frt_details', run_id=result.run.id) %}
-                  <a id="frt" href="{{ frt_url }}" hx-get="{{ frt_url }}" hx-target="#metric-panel"
+                {% if report or row.code == 'FRT' %}
+                  {% set frt_url = url_for('score_details', run_id=result.run.id,code=row.code|lower) %}
+                  <a id="{{ row.code|lower }}" href="{{ frt_url }}" hx-get="{{ frt_url }}" hx-target="#metric-panel"
                      hx-sync="this:drop" aria-haspopup="dialog" aria-controls="metric-panel"
-                     aria-label="FRT · {{ row.name }}. Открыть расчёт по PR">{{ row.code }}</a>
+                     aria-label="{{ row.code }} · {{ row.name }}. Открыть расчёт">{{ row.code }}</a>
                 {% else %}
                   {{ row.code }}
                 {% endif %}
@@ -45,18 +58,42 @@
               {% endif %}
               <td class="metric-name">{{ row.name }}{% if row.note %}<small>{{ row.note }}</small>{% endif %}</td>
               <td class="metric-value"><span class="mobile-label">Факт</span>{{ row.value if row.value is not none else '—' }}</td>
+              {% if report %}
+              <td><span class="mobile-label">{{ 'Вес в MI' if study else 'Цель' }}</span>{{ r.mi_weight|pct if study else report.policy.metrics[row.code]|target }}</td>
+              <td><span class="mobile-label">Балл</span>{{ r.score|num }}</td>
+              <td class="metric-status" data-admitted="{{ r.admitted|int }}">
+                {% if not r.admitted %}<span class="missing">{{ row.status if r.reason=='missing' else admissions[r.reason] }}</span>{% endif %}
+                {% if study %}{{ 'Таблица 6' if r.admitted }}{% else %}<div>{{ row.coverage }}</div>{% endif %}
+              </td>
+              {% else %}
               <td class="metric-coverage"><span class="mobile-label">Охват</span>{{ row.coverage }}</td>
               <td class="metric-status">{% if row.value is none %}<span class="missing">{{ row.status }}</span>{% else %}{{ row.status }}{% endif %}</td>
+              {% endif %}
             </tr>
           {% endfor %}
         </tbody>
       {% endfor %}
     </table>
   </div>
+  {% if report and missing_count %}
+    {% set gaps=missing_weights(report) %}
+    <section class="card gap-weights" hidden>
+      <h3>Вклад в ширину диапазона MI</h3>
+      <p>На пропуски приходится {{ report.model.width|pct }} исходного веса модели.</p>
+      {% for c,w in gaps %}
+        <div class="weight-line"><b>{{ c }}</b>
+          <meter min="0" max="{{ gaps[0][1]|num(8)|replace(',', '.') }}" value="{{ w|num(8)|replace(',', '.') }}"></meter>
+          <b>{{ w|num(5) }}</b>
+        </div>
+      {% endfor %}
+      <a href="#index">К индексу {{ icon('arrow') }}</a>
+    </section>
+  {% endif %}
   <footer class="result-foot">
     <span>«—» означает пропуск. Нулевое значение показано числом.</span>
-    <span>Срез {{ result.snapshot.cutoff_at|instant }} UTC · Алгоритм {{ result.run.engine_version }}</span>
+    {% if not study %}<span>Срез {{ result.snapshot.cutoff_at|instant }} UTC · Алгоритм {{ result.run.engine_version }}</span>{% endif %}
   </footer>
+  </section>
   <p class="feedback" role="status"></p>
   <dialog id="metric-panel" aria-labelledby="metric-title"></dialog>
   <dialog id="pr-panel" aria-labelledby="pr-title"></dialog>

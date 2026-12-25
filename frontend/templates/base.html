@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{{ title }}{% endblock %} · Ревью</title>
     <link rel="stylesheet" href="{{ url_for('static', path='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/maturity.css') }}">
+    <script defer src="{{ url_for('static', path='js/maturity.js') }}"></script>
     <script defer src="{{ url_for('static', path='vendor/htmx.min.js') }}"></script>
     <script defer src="{{ url_for('static', path='js/panels.js') }}"></script>
   </head>
@@ -19,12 +21,18 @@
         <a href="{{ url_for('new_calculation') }}" {% if request.url.path.endswith('/new') %}aria-current="page"{% endif %}>
           {{ icon('sliders') }} Новый расчёт
         </a>
-        {% if result is defined %}
+        {% if result is defined and result.maturity %}
+          <a data-nav="index" href="{{ url_for('calculation', run_id=result.run.id) }}#index" aria-current="page">{{ icon('trend') }} Индекс зрелости</a>
+        {% else %}
           <span aria-disabled="true">{{ icon('trend') }} Индекс зрелости</span>
-          <a href="{{ url_for('calculation', run_id=result.run.id) }}" aria-current="page">{{ icon('chart') }} Метрики</a>
-          <span aria-disabled="true">{{ icon('list') }} История PR</span>
-          <span aria-disabled="true">{{ icon('compare') }} Сравнение и отчёты</span>
         {% endif %}
+        {% if result is defined %}
+          <a data-nav="metrics" href="{{ url_for('calculation', run_id=result.run.id) }}#metrics" {% if not result.maturity %}aria-current="page"{% endif %}>{{ icon('chart') }} Метрики</a>
+        {% else %}
+          <span aria-disabled="true">{{ icon('chart') }} Метрики</span>
+        {% endif %}
+        <span aria-disabled="true">{{ icon('list') }} История PR</span>
+        <span aria-disabled="true">{{ icon('compare') }} Сравнение и отчёты</span>
       </nav>
       {% if result is defined %}
         <div class="run-info">
@@ -37,9 +45,13 @@
       <header class="context">
         {{ icon('folder') }}
         {% if result is defined %}
+          {% if result.snapshot.origin == 'educational' %}
+          <strong>Учебные данные</strong><span>{{ result.snapshot.educational_source }}</span>
+          {% else %}
           <strong>{{ result.snapshot.repository_full_name }}</strong>
           <span class="chip">{{ result.snapshot.target_branch }}</span>
           <span>{{ result.snapshot.period_from.strftime('%d.%m.%Y') }} — {{ result.snapshot.period_to.strftime('%d.%m.%Y') }}</span>
+          {% endif %}
           <span class="profile-name">{{ result.profile.display_name }} · v{{ result.profile.version_number }}</span>
         {% else %}
           <strong>Параметры анализа</strong>

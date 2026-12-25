@@ -1,0 +1,63 @@
+{% macro error(key) %}
+  {% if key in errors %}<small class="field-error" id="err-{{ key }}">{{ errors[key] }}</small>{% endif %}
+{% endmacro %}
+{% macro entry(key, default, label, weight=false) %}
+  <input type="text" name="{{ key }}" value="{{ fields.get(key,default) }}" aria-label="{{ label }}"
+         {% if weight %}data-weight{% endif %} {% if key in errors %}aria-invalid="true" aria-describedby="err-{{ key }}"{% endif %}>
+  {{ error(key) }}
+{% endmacro %}
+{% macro equal() %}
+  <span class="weight-sum"></span><button type="button" class="secondary" data-equal>Распределить поровну</button>
+{% endmacro %}
+<details id="profile-editor" class="card editor" {% if errors %}open{% endif %}>
+  <summary>Настроить профиль <span id="changed" {% if not errors %}hidden{% endif %}>Изменено</span></summary>
+  <input type="hidden" name="edit_profile" value="{{ selected.id }}">
+  {% if errors %}<p class="field-error" role="alert">Исправьте отмеченные поля. Расчёт не запущен.</p>{% endif %}
+  <h2>Параметры метрик</h2>
+  <p>{{ selected.display_name }} v{{ selected.version_number }} · {{ selected.origin_details }}</p>
+  <p>Изменения сохранятся в новой версии при запуске. Веса задаются долями единицы, например 0,25 или 1/3.</p>
+  <h3>Правила участия</h3>
+  <p>Автор — {{ 'исключён' if selected.exclude_author else 'учитывается' }} · Боты — {{ 'исключены' if selected.exclude_bots else 'учитываются' }} · Черновики — {{ 'учитываются' if selected.draft_policy=='include' else 'исключены' }}.</p>
+  <p>Действия — {% for kind in selected.rules.frt_event_kinds if kind!='issue_comment' or selected.general_comment_policy=='include' %}{{ actions[kind] }}{{ ', ' if not loop.last }}{% endfor %}. RU — {{ 'вся команда' if selected.ru_population=='full_roster' else 'активные участники' }}.</p>
+  <fieldset class="weights"><legend>Веса групп в MI</legend>
+    {% for g,name in group_names.items() %}<label>{{ g }} · {{ name }} {{ entry("w_"~g,policy.groups[g],"Вес группы "~g,true) }}</label>{% endfor %}
+    {{ equal() }}
+  </fieldset>
+  <p>Рост требует L &lt; T, снижение — T &lt; U, интервал — L &lt; A ≤ B &lt; U. T и A–B задают цель, L и U — внешние границы. При смене единицы укажите границы в новой единице.</p>
+  {% for g,codes in group_codes.items() %}
+    <details open class="settings-group">
+      <summary>{{ g }} · {{ group_names[g] }}</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Метрика</th><th>Единица</th><th>Функция</th><th>Границы</th><th>Вес</th><th>Частичный охват</th></tr></thead>
+        <tbody>
+        {% for c in codes %}
+          {% set r = policy.metrics[c] %}
+          {% set kind = fields.get(c~'_kind',r.kind) %}
+          <tr data-rule>
+            <th>{{ c }}<small>{{ catalog[c].name }}</small></th>
+            <td><select aria-label="{{ c }} единица" name="{{ c }}_unit">
+              {% for u in (['hours','seconds'] if catalog[c].unit=='seconds' else [r.unit]) %}
+              <option value="{{ u }}" {% if fields.get(c~'_unit',r.unit)==u %}selected{% endif %}>{{ units[u] }}</option>
+              {% endfor %}
+            </select>{{ error(c~'_unit') }}</td>
+            <td><select aria-label="{{ c }} функция" name="{{ c }}_kind" data-kind>
+              {% for k,title in kinds.items() %}<option value="{{ k }}" data-bounds="{{ bounds[k] }}" {% if k==kind %}selected{% endif %}>{{ title }}</option>{% endfor %}
+            </select>{{ error(c~'_kind') }}</td>
+            <td><div class="limits">{% for key in 'LTABU' %}
+              <label data-limit="{{ key }}" {% if key not in bounds.get(kind,'') %}hidden{% endif %}>{{ key }} {{ entry(c~'_'~key,r.get(key,''),c~' '~key) }}</label>
+            {% endfor %}</div></td>
+            <td>{{ entry(c~'_weight',r.weight,c~' вес',true) }}</td>
+            <td><select name="{{ c }}_partial" aria-label="{{ c }} частичный охват">
+              {% for v,txt in [('yes','Допускать'), ('no','Исключать')] %}
+                <option value="{{ v }}" {% if fields.get(c~'_partial','yes' if r.partial else 'no')==v %}selected{% endif %}>{{ txt }}</option>
+              {% endfor %}
+            </select>{{ error(c~'_partial') }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {{ equal() }}
+    </details>
+  {% endfor %}
+  <p>Экспериментальные пороги. Группа — от 50 % веса и двух метрик. Частичный MI — от 75 % веса и трёх групп. Полный MI — 100 %.</p>
+</details>

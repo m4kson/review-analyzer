@@ -14,10 +14,12 @@ from tests.fixtures.snapshots import sample
 
 def test_read_legacy_frt(database, alembic, monkeypatch):
     service = CalculationService(database)
-    profile_id = service.default_profile_version_id()
     snapshot_id = SnapshotService(database).save(sample(7))
     alembic("downgrade", "0002_frt")
     with database.begin() as conn:
+        profile_id = conn.scalar(
+            text("select id from profile_versions where version_number=1")
+        )
         run_id = conn.scalar(
             text("""
             INSERT INTO analysis_runs

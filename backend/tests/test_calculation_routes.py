@@ -1,5 +1,7 @@
+import json
 import re
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +12,8 @@ from app.db.connection import get_engine
 from app.db.models import AnalysisRun, MetricResult, ProfileVersion, Snapshot
 from app.main import app
 from app.services.calculations import Calculation, CalculationService
+from app.services.metrics.common import Metric
+from app.services.metrics.maturity import aggregate
 from app.services.snapshots import SnapshotService, SnapshotSummary
 from app.views import duration
 from tests.fixtures.snapshots import sample
@@ -101,7 +105,8 @@ def test_duration_preserves_zero_and_fraction():
     assert duration(Decimal("1200.5")) == "20 мин 0,5 с"
 
 
-def assert_catalog(html):
+def assert_catalog(html, scored=False):
+    html = html.split('<section id="metrics">', 1)[1].split("</section>", 1)[0]
     groups = re.findall(r'<tbody data-group="([SQWC])">(.*?)</tbody>', html, re.DOTALL)
     assert [
         (group, re.findall(r'data-metric="(\w+)"', body)) for group, body in groups
@@ -116,7 +121,7 @@ def assert_catalog(html):
         "Группа",
         "Метрика",
         "Факт",
-        "Охват",
+        *(["Цель", "Балл"] if scored else ["Охват"]),
         "Основание",
     ]
     assert re.findall(r'<th scope="rowgroup"><h2>([^<]+)</h2>', html) == [
@@ -127,11 +132,11 @@ def assert_catalog(html):
     ]
     assert sum(body.count("<tr") for _, body in groups) == 12
     assert html.count('class="metric-row"') == 12
-    assert html.count('hx-target="#metric-panel"') == 1
+    assert html.count('hx-target="#metric-panel"') == (12 if scored else 1)
     assert html.count("Приближение по событиям") == 2
 
 
-def saved_page(monkeypatch, metrics):
+def saved_page(monkeypatch, metrics, report=None):
     data = demo_data()
     result = Calculation(
         run=AnalysisRun(id=17, snapshot_id=7, engine_version="test"),
@@ -148,6 +153,7 @@ def saved_page(monkeypatch, metrics):
         prs={},
         observations={},
         participants=[],
+        maturity=report,
     )
 
     def get(self, run_id):
@@ -214,6 +220,30 @@ def test_saved_values_and_missing_data_in_catalog_order(monkeypatch):
     assert "1,5 на 100 PR" in rows["BER"] and "0 %" in rows["RR"]
     assert "1 мин 30 с" in rows["TTM"]
 
+    # Exercise the same facts after normalization, even in a run without PostgreSQL.
+    policy = json.loads(
+        (Path(__file__).parents[1] / "migrations/data/mi_v1.json").read_text()
+    )
+    policy["levels"] = ["0.3", "0.6", "0.8", "0.95"]
+    raw = {
+        code: Metric([], m.raw_value, m.coverage_used, m.coverage_total)
+        for code, m in metrics.items()
+    }
+    report = aggregate(policy, raw) | {"policy": policy}
+    html = saved_page(monkeypatch, metrics, json.loads(json.dumps(report, default=str)))
+    assert_catalog(html, scored=True)
+    assert "Частичная оценка" in html and "Полнота модели 95 %" in html
+    assert "На пропуски приходится 5 %" in html and "Уровень не установлен" in html
+    assert "По числовым границам профиля" in html
+    assert "Нет журнала просмотра строк" in html and "0 п. п." in html
+    raw = {code: Metric([], None, 0, 2) for code in metrics}
+    for metric in metrics.values():
+        metric.raw_value = None
+    report = aggregate(policy, raw) | {"policy": policy}
+    html = saved_page(monkeypatch, metrics, json.loads(json.dumps(report, default=str)))
+    assert "Нет доступных баллов" in html and "L1–L5" in html
+    assert "Границы охватывают всю шкалу" in html and "<i style=" not in html
+
 
 def test_legacy_frt_is_not_eleven_missing_metrics(monkeypatch):
     metric = MetricResult(
@@ -267,7 +297,25 @@ def test_demo_through_saved_result_and_panels(database, web, monkeypatch):
     monkeypatch.setattr(CalculationService, "run_all", never_recalculate)
     page = web.get(url)
     assert page.status_code == 200
-    assert_catalog(page.text)
+    assert_catalog(page.text, scored=True)
+    assert "Недостаточно данных" in page.text and "40,83 %" in page.text
+    for code in (
+        "rc",
+        "rr",
+        "tci",
+        "ru",
+        "rct",
+        "ttm",
+        "ar",
+        "rb",
+        "ddr",
+        "ber",
+        "car",
+    ):
+        fragment = web.get(f"{url}/metrics/{code}", headers=HX)
+        assert fragment.status_code == 200 and "Веса и вклады" in fragment.text
+    assert "Журнал просмотра" in web.get(f"{url}/metrics/rc", headers=HX).text
+    assert web.get(f"{url}/metrics/unknown").status_code == 404
     assert "История очереди по ветке неполная" in page.text
     assert "Активные участники" in page.text
     assert "0,5 чел. на PR" in page.text
@@ -320,3 +368,26 @@ def test_unavailable_metric_and_escaped_card(database, web):
     assert "Начало интервала по карточке PR" in card.text
     assert "&lt;img" in card.text and "<img" not in card.text
     assert web.get("/calculations/0").status_code == 404
+
+
+def test_correct_profile_before_launch(database, web):
+    sid, pid = seed_demo(database)
+    service = CalculationService(database)
+    policy = service.list_frt_profiles()[0].rules["scoring"]
+    data = {"snapshot_id": sid, "profile_version_id": pid, "edit_profile": pid}
+    data.update({"w_" + g: v for g, v in policy["groups"].items()})
+    for code, rule in policy["metrics"].items():
+        data.update({code + "_" + k: v for k, v in rule.items()})
+        data[code + "_partial"] = "yes" if rule["partial"] else "no"
+    data.update(w_S="0.4", FRT_T="12")
+    response = web.post("/calculations", data=data)
+    assert response.status_code == 422 and "Сумма весов" in response.text
+    assert 'name="FRT_T" value="12"' in response.text
+    assert len(service.list_frt_profiles()) == 1
+    data["w_S"] = "0,45"
+    response = web.post("/calculations", data=data, follow_redirects=False)
+    assert response.status_code == 303
+    url = response.headers["location"]
+    assert "Команда · v2" in web.get(url).text
+    assert "≤ 12 ч" in web.get(f"{url}/metrics/frt", headers=HX).text
+    assert len(service.list_frt_profiles()) == 2

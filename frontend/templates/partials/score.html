@@ -8,12 +8,12 @@
 {% if study %}
   <p>Учебные данные · {{ result.profile.origin_details }}. В учебном примере доступны только агрегированные данные. Нормализация не применяется.</p>
 {% else %}
-  <p>Цель {{ rule|target }}. {% for k in bounds[rule.kind] %}{{ k }} = {{ rule[k]|replace('.',',') }} {{ units[rule.unit] }}{{ ', ' if not loop.last }}{% endfor %}.</p>
+  <p>Цель {{ rule|target }} · {% for k in bounds[rule.kind] %}{{ k }} = {{ rule[k]|replace('.',',') }} {{ units[rule.unit] }}{{ ', ' if not loop.last }}{% endfor %}</p>
   <p>Охват {{ row.coverage }} · {{ row.status }}{% if row.note %} · {{ row.note }}{% endif %}</p>
   <p>Частичный охват по профилю — {{ 'допускать' if rule.partial else 'исключать' }}.</p>
   <p>{{ functions[rule.kind] }}. Ограничиваем балл шкалой [0, 1].</p>
   {% if metric.raw_value is not none %}
-    <div class="formula">{{ rule|substitution(metric.raw_value) }}</div>
+    <div class="formula">{{ rule|substitution(metric.raw_value, metric) }}</div>
     <p>Балл ≈ {{ r.score|num(6) }}.</p>
   {% endif %}
   {% if metric.numerator is not none %}<p>Числитель {{ metric.numerator|string|replace('.',',') }} · Знаменатель {{ metric.denominator|string|replace('.',',') if metric.denominator is not none else '—' }}</p>{% endif %}
@@ -34,7 +34,9 @@
   <p>Вклад в B ≈ {{ r.weight }} × {{ r.score|num(6) }} ≈ {{ r.known|num(6) }}. Вес группы {{ report.groups[r.group].weight|pct }}.</p>
   <p>Эффективный вес равен исходному весу на этом уровне, делённому на полноту. При отсутствии опубликованной оценки её вклад и эффективный вес не показаны.</p>
 {% endif %}
-{% if code!='FRT' and not study %}
+{% if code=='TCI' and not study %}
+  {% include 'partials/tci.html' %}
+{% elif code!='FRT' and not study %}
   <h3>Основания расчёта</h3>
   <p>{{ sources[code] }}</p>
   <p><code>{{ metric.calculation_details.formula }}</code></p>

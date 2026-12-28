@@ -2,7 +2,7 @@
 {% if problem %}<p class="import-notice warning" role="alert">{{ problem }}</p>{% endif %}
 <div class="repo-entry">
   <label for="repository">Репозиторий</label>
-  {% if demo %}<small class="demo-label">Имитация GitHub · без сети</small>{% endif %}
+  {% if demo %}<small class="demo-label">Имитация · demo/review или demo/coverage</small>{% endif %}
   <div class="repo-input">
     {{ icon('folder') }}
     <input id="repository" name="repository" required maxlength="200" value="{{ fields.repository }}" placeholder="owner/repo или ссылка GitHub" autocomplete="off">

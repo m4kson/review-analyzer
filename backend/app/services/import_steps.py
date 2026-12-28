@@ -27,7 +27,7 @@ SOURCES = ("detail", *PR_ENDPOINTS)
 STAGES = ("pr_listing", *SOURCES, "save_pr", "publish", "calculate", "done")
 
 
-def initial(project, selection, now, demo):
+def initial(project, selection, now, demo, *, codecov=False):
     return SnapshotData(
         repository=RepositoryData(
             github_id=project["id"],
@@ -38,6 +38,7 @@ def initial(project, selection, now, demo):
             last_observed_at=now,
         ),
         origin="github",
+        codecov_requested=codecov,
         target_branch=selection.branch,
         period_from=selection.period_from,
         period_to=selection.period_to,
@@ -50,6 +51,7 @@ def initial(project, selection, now, demo):
             **selection.rule(),
             "api_version": API_VERSION,
             "demo": demo,
+            "codecov_requested": codecov,
             "repository_created_at": project.get("created_at"),
             "repository_id": project["id"],
         },
@@ -414,6 +416,8 @@ def finalize(session, job, snapshot, now):
         ),
         **absent_sources(now),
     }.items():
+        if name == "codecov" and snapshot.codecov_requested:
+            continue
         session.add(
             SnapshotSource(snapshot_id=snapshot.id, source_kind=name, **_columns(value))
         )

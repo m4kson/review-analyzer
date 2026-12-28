@@ -12,6 +12,10 @@
       </nav>
       {% if github %}
         {% include 'partials/github_form.html' %}
+        <label class="codecov-option">
+          <input type="checkbox" name="codecov" value="1" {% if fields.get('codecov')=='1' %}checked{% endif %} aria-describedby="codecov-note"> Запросить Codecov
+        </label>
+        <p id="codecov-note">Для TCI нужны отчёты об общем покрытии до и после слияния.</p>
       {% else %}
       {% if snapshots %}
         <fieldset>

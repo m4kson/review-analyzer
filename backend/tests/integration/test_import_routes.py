@@ -1,7 +1,6 @@
 """Imports are isolated by a random browser cookie, including before the first PR."""
 
 import os
-import re
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -9,7 +8,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
-from app.db.connection import get_engine
 from app.db.models import ImportJob, ImportSecret
 from app.integrations.github import GitHubClient, utc_now
 from app.integrations.github_demo import DEMO_TOKEN
@@ -20,39 +18,7 @@ from app.services import github_credentials as vault
 from app.services.calculations import CalculationService
 from app.services.imports import Imports
 from app.services.snapshots import SnapshotService
-
-
-@pytest.fixture
-def web(database, monkeypatch, tmp_path):
-    monkeypatch.setenv("REVIEW_GITHUB_DEMO", "1")
-    monkeypatch.setenv("REVIEW_SECRET_DIR", str(tmp_path / "vault"))
-    app.dependency_overrides[get_engine] = lambda: database
-    try:
-        with TestClient(app) as client:
-            yield client
-    finally:
-        del app.dependency_overrides[get_engine]
-
-
-def form(web, db):
-    page = web.get("/calculations/new?source=github")
-    assert page.status_code == 200
-    key = re.search(r'name="draft_id" value="([^"]+)"', page.text)[1]
-    return {
-        "draft_id": key,
-        "repository": "demo/review",
-        "branch": "main",
-        "period_from": "2026-01-01",
-        "period_to": "2026-01-10",
-        "cutoff": "2026-01-11T00:00",
-        "profile_version_id": str(CalculationService(db).default_profile_version_id()),
-    }
-
-
-def launch(web, fields):
-    response = web.post("/imports", data=fields, follow_redirects=False)
-    assert response.status_code == 303, response.text[:300]
-    return response.headers["location"]
+from tests.fixtures.imports import form, launch
 
 
 def test_browser_resume_replay_and_privacy(database, web, caplog, monkeypatch):

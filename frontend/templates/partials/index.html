@@ -60,7 +60,7 @@
             {% if a.status=='insufficient' and m.status=='partial' %}<p>У группы нет оценки. Допущенные баллы входят в частичный MI отдельно.</p>{% endif %}
             <table><thead><tr><th>Метрика</th>{% if not study %}<th>Факт</th>{% endif %}<th>Балл</th><th>Вес в группе</th><th>Вклад в B</th><th>Эфф. вес в MI</th><th>Вклад в MI</th></tr></thead>
               <tbody>{% for row in rows %}{% set c=row.code %}{% set r=report.rows[c] %}
-                <tr><td><a href="{{ url_for('score_details',run_id=result.run.id,code=c|lower) }}" hx-get="{{ url_for('score_details',run_id=result.run.id,code=c|lower) }}" hx-target="#metric-panel" aria-haspopup="dialog">{{ c }} · {{ catalog[c].name }}</a></td>{% if not study %}<td>{{ row.value or '—' }}</td>{% endif %}<td>{{ r.score|num }}{% if not r.admitted %}<small> · {{ 'пропуск' if r.score is none else 'исключён' }}</small>{% endif %}</td><td>{{ r.weight }}</td><td>{{ r.known|num(5) }}</td><td>{{ r.mi_effective|pct }}</td><td>{{ r.mi_contribution|num(5) }}</td></tr>
+                <tr><td><a href="{{ url_for('score_details',run_id=result.run.id,code=c|lower) }}" hx-get="{{ url_for('score_details',run_id=result.run.id,code=c|lower) }}" hx-target="#metric-panel" aria-haspopup="dialog">{{ c }} · {{ catalog[c].name }}</a></td>{% if not study %}<td>{{ row.value or '—' }}{% if c=='TCI' %}<small class="tci-status">{{ row.status }} · {{ row.coverage }}</small>{% endif %}</td>{% endif %}<td>{{ r.score|num }}{% if not r.admitted %}<small> · {{ 'пропуск' if r.score is none else 'исключён' }}</small>{% endif %}</td><td>{{ r.weight }}</td><td>{{ r.known|num(5) }}</td><td>{{ r.mi_effective|pct }}</td><td>{{ r.mi_contribution|num(5) }}</td></tr>
               {% endfor %}</tbody>
             </table>
           </div>

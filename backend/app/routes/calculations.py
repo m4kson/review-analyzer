@@ -8,11 +8,11 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.connection import get_engine
-from app.services.calculations import CalculationService
+from app.services.calculations import CalculationService, PRResult
 from app.services.metrics.registry import CATALOG
 from app.services.profiles import InvalidProfile
 from app.services.snapshots import SnapshotService
-from app.views import metric_groups, templates, timeline
+from app.views import metric_groups, tci_context, templates, timeline
 
 router = APIRouter(
     prefix="/calculations", include_in_schema=False, default_response_class=HTMLResponse
@@ -203,6 +203,9 @@ def detail(request, result, code):
         report=result.maturity,
         row=row,
         code=code,
+        tci=tci_context(result)
+        if code == "TCI" and result.snapshot.origin != "educational"
+        else None,
     )
 
 
@@ -221,7 +224,12 @@ def score_details(
 
 @router.get("/{run_id:int}/snapshots/{snapshot_id:int}/prs/{pr_number:int}")
 def pr_details(
-    request: Request, engine: Database, run_id: int, snapshot_id: int, pr_number: int
+    request: Request,
+    engine: Database,
+    run_id: int,
+    snapshot_id: int,
+    pr_number: int,
+    metric: str = "frt",
 ) -> HTMLResponse:
     missing = "Этот PR не относится к выбранному расчёту и снимку."
     try:
@@ -238,11 +246,26 @@ def pr_details(
     if history is None or pr_number not in history.prs:
         return error(request, missing)
     pr = result.prs[pr_number]
+    if metric == "tci":
+        item = next(
+            (
+                x
+                for x in result.observations.get("TCI", [])
+                if x.observation.pr_number == pr_number
+            ),
+            None,
+        )
+        if not item:
+            return error(request, missing)
+        pr = PRResult(pr.selection, item.observation, item.events, pr.title)
+    elif metric != "frt":
+        return error(request, missing)
     return panel(
         request,
         "pr_details",
         result=result,
         pr=pr,
+        origin_metric=metric,
         card=history.prs[pr_number].card,
         events=timeline(history, pr),
     )

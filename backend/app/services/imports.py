@@ -11,6 +11,7 @@ from app.db.models import ImportJob, ProfileVersion, PRSource, Snapshot, Snapsho
 from app.integrations.github import utc_now
 from app.integrations.github_demo import github_client
 from app.integrations.github_errors import GitHubError
+from app.services import coverage_import
 from app.services import github_credentials as vault
 from app.services import import_steps as steps
 from app.services.calculations import CalculationService
@@ -71,11 +72,19 @@ def issues(session, sid):
 
 
 class Imports:
-    def __init__(self, engine, *, clock=utc_now, client_factory=github_client):
+    def __init__(
+        self,
+        engine,
+        *,
+        clock=utc_now,
+        client_factory=github_client,
+        coverage_factory=coverage_import.coverage_client,
+    ):
         self.engine = engine
         self.sessions = sessionmaker(engine, expire_on_commit=False)
         self.clock = clock
         self.client_factory = client_factory
+        self.coverage_factory = coverage_factory
 
     def start(
         self,
@@ -88,6 +97,7 @@ class Imports:
         *,
         fields=None,
         demo=False,
+        codecov=False,
     ):
         now = self.clock()
         if selection.cutoff_at > now:
@@ -111,7 +121,7 @@ class Imports:
             if fields is not None:
                 profile = publish(s, profile, edited(config, fields))
             snapshot = SnapshotService.begin(
-                s, steps.initial(project, selection, now, demo)
+                s, steps.initial(project, selection, now, demo, codecov=codecov)
             )
             s.add(
                 SnapshotSource(
@@ -142,7 +152,13 @@ class Imports:
             job = s.scalar(
                 select(ImportJob)
                 .where(
-                    (ImportJob.status == "queued")
+                    (
+                        (ImportJob.status == "queued")
+                        & (
+                            ImportJob.retry_after_at.is_(None)
+                            | (ImportJob.retry_after_at <= now)
+                        )
+                    )
                     | ((ImportJob.status == "running") & (ImportJob.lease_until <= now))
                 )
                 .order_by(ImportJob.created_at, ImportJob.id)
@@ -152,6 +168,8 @@ class Imports:
             if job is None:
                 return None
             job.processed_prs = steps.progress(s, job)
+            if job.retry_after_at is not None:
+                job.retry_after_at = job.last_error_code = None
             job.status = "running"
             job.attempt_count += 1
             job.lease_token = uuid4()
@@ -229,10 +247,15 @@ class Imports:
         with self.sessions.begin() as s:
             job, snapshot = self._lock(s, claim)
             if job.stage == "publish":
+                if snapshot.codecov_requested and not s.get(
+                    SnapshotSource, (snapshot.id, "codecov")
+                ):
+                    coverage_import.begin(s, job, snapshot)
+                    return True
                 steps.finalize(s, job, snapshot, self.clock())
                 vault.clear(s, job.public_id)
                 return True
-            if job.stage != "calculate":
+            if job.stage not in ("calculate", "codecov"):
                 op = steps.operation(s, job)
                 if job.stage == "save_pr":
                     steps.save_pr(s, job, snapshot, op.number, self.clock())
@@ -242,6 +265,8 @@ class Imports:
                 )
                 skip = job.last_error_code == "skip_forbidden"
                 resumed = op.attempt != job.attempt_count
+        if job.stage == "codecov":
+            return coverage_import.step(self, claim)
         if job.stage == "calculate":
             # The unique key also covers a crash between these two commits.
             run_id = CalculationService(self.engine).run_all(

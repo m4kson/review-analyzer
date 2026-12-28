@@ -400,3 +400,16 @@ def test_new_action_after_cutoff_does_not_change_any_metric():
     future.id = 2
     data.prs[1].events.append(future)
     assert calculate(data) == expected
+
+
+def test_tci_with_a_missing_fourth_pair():
+    data = reports("82", "74", "90", "1")
+    for number, percent in enumerate((80, 75, 90, 84), 1):
+        data.reports[number * 2].coverage_percent = Decimal(percent)
+    data.prs[4].coverage_pair.pair_status = "missing"
+    data.prs[4].coverage_pair.reason_code = "codecov_missing"
+    del data.reports[9]
+    tci = calculate(data)["TCI"]
+    assert [row.value for row in tci.rows] == [2, -1, 0, None]
+    assert (tci.value, tci.used, tci.total) == (Decimal(1) / 3, 3, 4)
+    assert tci.rows[3].reason == "codecov_missing"

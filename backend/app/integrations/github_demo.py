@@ -8,6 +8,7 @@ import httpx
 from app.integrations.github import GitHubClient, utc_now
 
 REPO = "demo/review"
+COVERAGE_REPO = "demo/coverage"
 DEMO_TOKEN = "demo-review"
 
 
@@ -28,8 +29,8 @@ def demo_transport(clock, started=None):
     author = {"id": 1, "login": "author", "type": "User"}
     reviewer = {"id": 2, "login": "reviewer", "type": "User"}
 
-    def card(n):
-        return {
+    def card(n, coverage):
+        item = {
             "id": 100 + n,
             "number": n,
             "title": f"Обновление модуля {n}",
@@ -40,6 +41,17 @@ def demo_transport(clock, started=None):
             "base": {"ref": "main", "sha": "a" * 40},
             "head": {"ref": f"change-{n}", "sha": "b" * 40},
         }
+
+        if coverage:
+            merged = f"2026-01-{n:02d}T12:00:00Z"
+            item.update(
+                state="closed",
+                closed_at=merged,
+                merged_at=merged,
+                base={"ref": "main", "sha": f"{n * 2 - 1:040x}"},
+                commits=1,
+            )
+        return item
 
     def respond(request):
         auth = request.headers.get("authorization")
@@ -63,14 +75,16 @@ def demo_transport(clock, started=None):
                     }
                 },
             )
-        if not path.startswith("/repos/" + REPO):
+        coverage = path.startswith("/repos/" + COVERAGE_REPO)
+        repo = COVERAGE_REPO if coverage else REPO
+        if not path.startswith("/repos/" + repo):
             return httpx.Response(404)
-        path = path.removeprefix("/repos/" + REPO)
+        path = path.removeprefix("/repos/" + repo)
         if path == "":
             data = {
-                "id": 9223372036854775700,
+                "id": 9223372036854775700 + int(coverage),
                 "owner": {"login": "demo"},
-                "name": "review",
+                "name": repo.split("/")[1],
                 "private": False,
                 "default_branch": "main",
                 "created_at": "2025-01-01T00:00:00Z",
@@ -78,13 +92,29 @@ def demo_transport(clock, started=None):
         elif path == "/branches":
             data = [{"name": "main"}, {"name": "release"}]
         elif path == "/pulls":
-            data = [card(i) for i in range(10, 0, -1)]
+            data = [card(i, coverage) for i in range(4 if coverage else 10, 0, -1)]
+        elif coverage and path.startswith("/commits/"):
+            commit = path.split("/")[-1]
+            data = {
+                "sha": commit,
+                "parents": [{"sha": f"{int(commit, 16) - 1:040x}"}, {"sha": "b" * 40}],
+            }
         else:
             parts = path.strip("/").split("/")
             n = int(parts[1])
             data = []
             if len(parts) == 2:
-                data = card(n)
+                data = card(n, coverage)
+            elif coverage and parts[2] == "timeline":
+                data = [
+                    {
+                        "id": 400 + n,
+                        "event": "merged",
+                        "created_at": card(n, coverage)["merged_at"],
+                        "commit_id": f"{2 * n:040x}",
+                        "actor": reviewer,
+                    }
+                ]
             elif parts[2] == "requested_reviewers":
                 data = {"users": [], "teams": []}
             elif parts[2] == "commits":
@@ -93,9 +123,9 @@ def demo_transport(clock, started=None):
                 first = n == 4 and request.url.params["page"] == "1"
                 if first:
                     headers["Link"] = (
-                        '<https://api.github.com/repos/demo/review/issues/4/comments?page=2>; rel="next"'
+                        f'<https://api.github.com/repos/{repo}/issues/4/comments?page=2>; rel="next"'
                     )
-                elif n == 4 and not auth and clock() < reset:
+                elif n == 4 and not coverage and not auth and clock() < reset:
                     headers["X-RateLimit-Remaining"] = "0"
                     return httpx.Response(403, headers=headers)
                 data = [
@@ -107,5 +137,45 @@ def demo_transport(clock, started=None):
                     }
                 ]
         return httpx.Response(200, json=data, headers=headers)
+
+    return httpx.MockTransport(respond)
+
+
+def coverage_transport():
+    """Three measured pairs and one absent report. Never forward a real token."""
+
+    def respond(request):
+        root = "/api/v2/github/demo/repos/coverage/"
+        if "authorization" in request.headers or not request.url.path.startswith(root):
+            return httpx.Response(404)
+        path = request.url.path.removeprefix(root)
+        commit = request.url.params["sha"] if path == "totals/" else path.split("/")[1]
+        index = int(commit, 16)
+        if not 1 <= index <= 7:
+            return httpx.Response(404)
+        n = (index + 1) // 2
+        totals = {
+            "coverage": [80, 82, 75, 74, 90, 90, 84][index - 1],
+            "sessions": 1,
+            "files": 1,
+        }
+        if path == "totals/":
+            data = {"totals": totals, "files": [{"name": "module.py"}]}
+        elif path.endswith("/uploads/"):
+            hour = 9 if index % 2 else 13
+            data = {
+                "next": None,
+                "results": [
+                    {
+                        "state": "processed",
+                        "upload_type": "uploaded",
+                        "flags": [],
+                        "updated_at": f"2026-01-{n:02d}T{hour:02d}:00:00Z",
+                    }
+                ],
+            }
+        else:
+            data = {"commitid": commit, "state": "complete", "totals": totals}
+        return httpx.Response(200, json=data)
 
     return httpx.MockTransport(respond)

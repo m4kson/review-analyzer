@@ -20,7 +20,7 @@
       </a>
       <nav aria-label="Рабочая область">
         <p>Рабочая область</p>
-        <a href="{{ url_for('new_calculation') }}" {% if request.url.path.endswith('/new') or job is defined %}aria-current="page"{% endif %}>
+        <a href="{{ url_for('new_calculation') }}" {% if request.url.path.endswith('/new') or github is defined or job is defined %}aria-current="page"{% endif %}>
           {{ icon('sliders') }} Новый расчёт
         </a>
         {% if result is defined and result.maturity %}

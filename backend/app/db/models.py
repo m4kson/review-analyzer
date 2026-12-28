@@ -966,3 +966,70 @@ class CalculationPRParticipant(Base):
             "first_qualifying_event_id",
         ),
     )
+
+
+class ImportJob(Base):
+    __tablename__ = "import_jobs"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    public_id: Mapped[UUID] = mapped_column(unique=True)
+    owner_hash: Mapped[str]
+    snapshot_id: Mapped[int] = mapped_column(ForeignKey("snapshots.id"), unique=True)
+    profile_version_id: Mapped[int] = mapped_column(ForeignKey("profile_versions.id"))
+    run_id: Mapped[int | None] = mapped_column(unique=True)
+    connection_mode: Mapped[str]
+    status: Mapped[str]
+    stage: Mapped[str]
+    processed_prs: Mapped[int] = mapped_column(server_default=text("0"))
+    total_prs: Mapped[int | None]
+    attempt_count: Mapped[int] = mapped_column(server_default=text("0"))
+    lease_token: Mapped[UUID | None]
+    lease_until: Mapped[datetime | None]
+    retry_after_at: Mapped[datetime | None]
+    last_error_code: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), onupdate=func.clock_timestamp()
+    )
+    finished_at: Mapped[datetime | None]
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["run_id", "snapshot_id"], ["analysis_runs.id", "analysis_runs.snapshot_id"]
+        ),
+        ForeignKeyConstraint(
+            ["run_id", "profile_version_id"],
+            ["analysis_runs.id", "analysis_runs.profile_version_id"],
+        ),
+        CheckConstraint("status in ('queued','running','paused','succeeded','failed')"),
+        CheckConstraint("connection_mode in ('anonymous','server','personal','demo')"),
+        CheckConstraint(
+            "processed_prs >= 0 and attempt_count >= 0 and processed_prs <= total_prs"
+        ),
+        CheckConstraint("(lease_token is null) = (lease_until is null)"),
+        CheckConstraint("(status='running') = (lease_token is not null)"),
+        CheckConstraint(
+            "(status in ('succeeded','failed')) = (finished_at is not null)"
+        ),
+        CheckConstraint("(status='succeeded') = (run_id is not null)"),
+        CheckConstraint(
+            "status not in ('paused','failed') or last_error_code is not null"
+        ),
+        Index(
+            "import_claim_idx",
+            "status",
+            "lease_until",
+            "created_at",
+            postgresql_where=text("status in ('queued','running')"),
+        ),
+    )
+
+
+class ImportSecret(Base):
+    __tablename__ = "import_secrets"
+
+    public_id: Mapped[UUID] = mapped_column(primary_key=True)
+    pending: Mapped[bool] = mapped_column(primary_key=True)
+    owner_hash: Mapped[str]
+    ciphertext: Mapped[bytes]
+    expires_at: Mapped[datetime] = mapped_column(index=True)

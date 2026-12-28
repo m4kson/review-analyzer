@@ -1,0 +1,81 @@
+/* Local frames 47:247, 47:351, 48:585. */
+.source-tabs { width: fit-content; margin: 20px 0 25px; }
+.source-tabs a { line-height: 20px; padding: 8px 16px; }
+.setup { row-gap: 22px; }
+.setup .source, .setup .profile { min-height: 468px; }
+.setup .launch { min-height: 119px; padding-block: 18px; }
+.setup .launch p { font-size: 15px; }
+.repo-entry, .import-fields { margin-top: 21px; }
+.repo-entry .demo-label { float: right; }
+.demo-label { color: var(--focus); font-size: 13px; font-weight: 600; }
+p.demo-label { margin-bottom: 12px; }
+.repo-input { display: flex; align-items: center; gap: 10px; margin-top: 6px; position: relative; }
+.repo-input svg { position: absolute; left: 14px; color: var(--secondary); }
+.repo-entry input, .import-fields :is(input, select), #pat {
+  background: white; border: 1px solid var(--line); padding: 8px 12px; border-radius: 8px;
+  min-width: 0; width: 100%; height: 44px; font-size: 15px; font-weight: 400; color: var(--text);
+}
+.repo-entry input { padding-left: 44px; cursor: text; }
+.repo-input button { height: 44px; flex: none; white-space: nowrap; }
+.import-fields { display: grid; grid-template-columns: .8fr 1fr 1fr; gap: 16px; }
+.import-fields label { font-size: 14px; font-weight: 600; color: var(--secondary); min-width: 0; }
+.import-fields :is(select,input) { display: block; margin-top: 7px; }
+.access-row { grid-template-columns: minmax(230px,1.35fr) minmax(156px,1fr) auto; align-items: end; }
+.token-link { color: var(--action); font-size: 14px; background: transparent; height: 44px; font-weight: 600; }
+.token-link:hover { text-decoration: underline; }
+.gh-notice { display: block; color: var(--focus); font-size: 13px; margin-top: 9px; }
+.gh-notice:empty { display: none; }
+.queue-option { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--secondary); }
+.queue-option input { margin: 0; }
+.token-dialog { width: min(94vw,540px); padding: 28px; }
+.token-dialog .close { position: absolute; right: 16px; top: 16px; font-size: 24px; }
+.token-dialog p { margin: 14px 0; font-size: 14px; }
+.token-dialog #pat { margin: 6px 0; cursor: text; }
+.token-actions, .job-actions, .job-actions form, .progress-title { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.token-actions button:disabled { opacity: .7; }
+#import-status { min-width: 0; }
+#import-status .lead { font-size: 15px; line-height: 24px; margin-bottom: 37px; }
+.progress-card { min-height: 460px; padding: 30px 32px; }
+.progress-title { justify-content: space-between; }
+.progress-title strong { font-size: 17px; color: var(--action); }
+.progress-card progress { width: 100%; height: 7px; display: block; appearance: none; border: 0; margin: 32px 0 24px; border-radius: 8px; background: var(--highlight); accent-color: var(--action); }
+.progress-card progress::-webkit-progress-bar { background: var(--highlight); border-radius: 8px; }
+.progress-card progress::-webkit-progress-value { background: var(--action); border-radius: 8px; }
+.progress-card progress::-moz-progress-bar { background: var(--action); }
+.step-line { display: grid; grid-template-columns: 1fr 164px; align-items: center; min-height: 55px; gap: 10px; font-size: 15px; }
+.step-line .chip { justify-self: start; font-size: 12px; line-height: 20px; }
+.step-line .upcoming { color: var(--secondary); background: var(--background); }
+.step-sub { color: var(--secondary); font-size: 14px; margin-top: 20px; }
+.import-notice { border-radius: 10px; padding: 14px 18px; margin: 16px 0; color: var(--focus); background: var(--highlight); font-size: 14px; }
+.import-notice ul { max-height: 195px; overflow-y: auto; margin: 10px 0 0; }
+.import-notice.warning { background: #fff3e0; color: #82400b; }
+.job-actions { justify-content: flex-end; margin-top: 24px; font-size: 14px; }
+.job-actions a { margin-right: auto; }
+.setup .choices { max-height: 276px; grid-auto-rows: max-content; }
+.setup .choice { padding-block: 9px; }
+.setup .choice-data { gap: 1px; }
+.setup .choice-data .repo { margin-bottom: 0; }
+.progress-card .step-sub { margin-top: 12px; }
+@media (min-width: 1181px) {
+  .import-fields:not(.access-row) { grid-template-columns: 156px 1fr 1.08fr; gap: 17px; }
+  .setup .profile { padding-inline: 22px; }
+}
+@media (max-width: 1180px) {
+  .import-fields, .access-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+  .import-fields > :first-child { grid-column: 1/-1; }
+  .access-row .token-link { text-align: left; }
+}
+@media (max-width: 760px) {
+  .setup .source, .setup .profile, .progress-card { min-height: 0; }
+  .progress-card { padding: 22px; }
+  .step-line { grid-template-columns: 1fr auto; }
+  .source-tabs a { padding-inline: 10px; }
+  .repo-entry .demo-label { float: none; display: block; }
+  .token-dialog { padding: 20px; }
+}
+@media (max-width: 510px) {
+  .import-fields, .access-row { grid-template-columns: minmax(0,1fr); }
+  .repo-input { flex-wrap: wrap; }
+  .repo-input svg { top: 12px; }
+  .repo-input button { width: 100%; }
+}

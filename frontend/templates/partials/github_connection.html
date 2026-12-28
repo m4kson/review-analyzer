@@ -1,0 +1,18 @@
+<dialog id="github-token" class="token-dialog" aria-labelledby="token-title">
+  <button type="button" data-close class="close" aria-label="Закрыть">×</button>
+  <h2 id="token-title">Подключение к GitHub</h2>
+  {% if demo %}
+    <p>Локальная имитация. Используйте учебное значение из README. Настоящий токен здесь не нужен.</p>
+  {% else %}
+    <p>Для публичного проекта достаточно доступа на чтение. Личный токен действует только для этого импорта, не более двух часов.</p>
+  {% endif %}
+  <form id="token-form" data-url="{{ url_for('token_action', public_id=public_id) }}" autocomplete="off" method="post">
+    <label for="pat">GitHub Personal Access Token</label>
+    <input id="pat" type="password" maxlength="512" autocomplete="off" spellcheck="false" autofocus>
+    <p class="token-feedback" role="status" aria-live="polite"></p>
+    <div class="token-actions">
+      <button class="secondary" value="check">Проверить токен</button>
+      <button class="primary" value="save">Сохранить для этого импорта</button>
+    </div>
+  </form>
+</dialog>

@@ -2,11 +2,17 @@
 {% block title %}Новый расчёт{% endblock %}
 {% block content %}
   <h1>Новый расчёт</h1>
-  <p class="lead">Выберите готовый снимок и проверьте параметры оценки.</p>
-  <form method="post" action="{{ url_for('launch_calculation') }}" class="setup">
+  <p class="lead">Выберите данные для анализа и проверьте параметры оценки.</p>
+  <form method="post" action="{{ url_for('launch_import' if github else 'launch_calculation') }}" class="setup" {% if github %}data-github{% endif %}>
     <section class="card source" aria-labelledby="source-title">
       <h2 id="source-title">Источник данных</h2>
-      <div class="source-type">{{ icon('folder') }} Готовый снимок</div>
+      <nav class="switch source-tabs" aria-label="Источник данных">
+        <a href="{{ url_for('new_calculation') }}?source=github" {% if github %}aria-current="page"{% endif %}>Из GitHub</a>
+        <a href="{{ url_for('new_calculation') }}" {% if not github %}aria-current="page"{% endif %}>Готовый снимок</a>
+      </nav>
+      {% if github %}
+        {% include 'partials/github_form.html' %}
+      {% else %}
       {% if snapshots %}
         <fieldset>
           <legend>Доступные снимки</legend>
@@ -31,6 +37,7 @@
           <p>Для локального примера выполните в каталоге backend команду <code>uv run --locked python -m app.cli.seed_demo</code>.</p>
           <a href="{{ url_for('new_calculation') }}">Обновить список</a>
         </div>
+      {% endif %}
       {% endif %}
     </section>
     <section class="card profile" aria-labelledby="profile-title">
@@ -58,12 +65,19 @@
     {% if profiles and policy %}{% include 'partials/profile_form.html' %}{% endif %}
     <section class="card launch">
       <div>
+        {% if github %}
+          <h3>Период анализа</h3>
+          <p>Обе даты включены. Время среза и даты указаны в UTC.</p>
+          <label class="queue-option"><input type="checkbox" name="full_queue" {% if fields.get('full_queue') %}checked{% endif %}> Включить всю раннюю историю очереди для RB</label>
+        {% else %}
         <h3>12 метрик и индекс зрелости</h3>
         <p>Скорость, качество, нагрузка и покрытие. Для пропусков укажем причину.</p>
+        {% endif %}
       </div>
-      <button class="primary" type="submit" {% if not snapshots or not profiles %}disabled{% endif %}>
-        <span id="launch-label">Рассчитать</span>{{ icon('arrow') }}<span class="busy">Рассчитываем…</span>
+      <button class="primary" type="submit" {% if (not github and not snapshots) or not profiles %}disabled{% endif %}>
+        <span id="launch-label">Рассчитать</span>{{ icon('arrow') }}<span class="busy">{{ "Проверяем…" if github else "Рассчитываем…" }}</span>
       </button>
     </section>
   </form>
+  {% if github %}{% include 'partials/github_connection.html' %}{% endif %}
 {% endblock %}

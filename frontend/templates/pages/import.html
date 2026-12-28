@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Импорт · {{ snap.repository_full_name }}{% endblock %}
+{% block content %}
+  {% include 'partials/import_status.html' %}
+  {% include 'partials/github_connection.html' %}
+{% endblock %}

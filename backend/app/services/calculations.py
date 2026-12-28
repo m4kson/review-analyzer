@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import asdict, dataclass, field
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -253,7 +253,12 @@ class CalculationService:
         return self.run_all(snapshot_id, profile_version_id)
 
     def run_all(
-        self, snapshot_id: int, profile_version_id: int, fields: dict | None = None
+        self,
+        snapshot_id: int,
+        profile_version_id: int,
+        fields: dict | None = None,
+        *,
+        request_key: UUID | None = None,
     ) -> int:
         history = self._snapshots.get(snapshot_id)
         if history is None or history.snapshot.origin not in (
@@ -263,6 +268,24 @@ class CalculationService:
         ):
             raise ValueError("Expected a ready PR snapshot")
         with self._sessions.begin() as session:
+            if request_key is not None:
+                # A replacement worker may arrive while a long calculation commits.
+                session.execute(
+                    select(Snapshot.id)
+                    .where(Snapshot.id == snapshot_id)
+                    .with_for_update()
+                )
+                saved = session.scalar(
+                    select(AnalysisRun).where(AnalysisRun.request_key == request_key)
+                )
+                if saved:
+                    if (saved.snapshot_id, saved.profile_version_id, saved.status) != (
+                        snapshot_id,
+                        profile_version_id,
+                        "succeeded",
+                    ):
+                        raise ValueError("Calculation key mismatch")
+                    return saved.id
             profile = session.get(ProfileVersion, profile_version_id)
             if profile is None or profile.status != "published":
                 raise ValueError("Expected a published profile version")
@@ -283,7 +306,7 @@ class CalculationService:
             run = AnalysisRun(
                 snapshot_id=snapshot_id,
                 profile_version_id=profile.id,
-                request_key=uuid4(),
+                request_key=request_key or uuid4(),
                 engine_version=ENGINE_VERSION,
                 status="running",
                 started_at=func.now(),

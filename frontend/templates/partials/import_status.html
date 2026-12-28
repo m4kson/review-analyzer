@@ -1,0 +1,48 @@
+{% set live=job.status in ('queued','running') %}
+{% set paused=job.status=='paused' %}
+{% set stage=0 if job.stage=='pr_listing' else 1 if job.stage in ('detail','timeline','reviews','issue_comments','review_comments','commits','assignments','save_pr') else 2 if job.stage=='publish' else 3 %}
+<section id="import-status" {% if live %}hx-get="{{ url_for('import_status', public_id=public_id) }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
+  <h1>{{ 'Импорт приостановлен' if paused else 'Выполняется расчёт' if live else 'Ошибка расчёта' if job.stage=='calculate' else 'Ошибка импорта' }}</h1>
+  <p class="lead">{{ snap.repository_full_name }} &nbsp; / &nbsp; {{ snap.target_branch }} &nbsp; / &nbsp; {{ snap.period_from.strftime('%d.%m.%Y') }} — {{ snap.period_to.strftime('%d.%m.%Y') }} &nbsp; / &nbsp; {{ profile.display_name }} · v{{ profile.version_number }}{% if demo %} · Имитация GitHub{% endif %}</p>
+  <article class="card progress-card">
+    <div class="progress-title">
+      <h2>{{ import_labels.get(job.stage,job.stage) }}{% if op.number %} · #{{ op.number }}{% endif %}</h2>
+      <strong role="status">{{ job.processed_prs }}{% if job.total_prs is not none %} из {{ job.total_prs }}{% endif %} PR{% if job.total_prs %} · {{ (job.processed_prs / job.total_prs)|pct }}{% endif %}</strong>
+    </div>
+    {% if job.total_prs %}<progress max="{{ job.total_prs }}" value="{{ job.processed_prs }}" aria-label="Обработано PR"></progress>
+    {% elif job.total_prs==0 %}<p class="import-notice">В выборке нет PR. Можно изменить ветку или даты.</p>
+    {% else %}<progress aria-label="Определяем объём выборки"></progress>{% endif %}
+    {% for text in ['Проверка доступа к репозиторию','Отбор PR по периоду','Загрузка карточек и событий PR','Публикация снимка','Расчёт метрик и индекса зрелости'] %}
+      <div class="step-line"><span>{{ text }}</span>
+        <span class="chip {{ 'upcoming' if loop.index0>stage+1 else '' }}">{{ 'Готово' if loop.index0<=stage else 'В очереди' if loop.index0>stage+1 or job.status=='queued' else 'Пауза' if paused else 'Выполняется' if live else 'Ошибка' }}</span>
+      </div>
+    {% endfor %}
+    <p class="step-sub">
+      Снимок №{{ snap.id }} · Срез {{ snap.cutoff_at|instant }} UTC
+      {% if stage<2 and job.stage!='save_pr' %} · Страница {{ op.page }}{% endif %}
+      · {{ {'server':'Серверный токен','anonymous':'Анонимно','personal':'Личный токен'}.get(job.connection_mode) }}
+    </p>
+  </article>
+  {% if live %}
+    <p class="step-sub">{% if job.status=='queued' %}Ожидаем исполнителя. Проверьте, что процесс импорта запущен.{% elif job.lease_until<=now %}Исполнитель прерван. После запуска он продолжит сбор с сохранённой позиции.{% else %}Прогресс сохранён. Эту страницу можно открыть повторно в том же браузере.{% endif %}</p>
+  {% else %}
+    <div class="import-notice {{ '' if job.last_error_code=='token_updated' else 'warning' }}" role="status">
+      {{ import_messages.get(job.last_error_code, 'Задание остановлено. Проверьте параметры импорта.') }}
+      {% if paused %}Обработано {{ job.processed_prs }} PR. Позиция сохранена.{% endif %}
+      {% if job.retry_after_at %}Следующая попытка {{ job.retry_after_at.strftime('%d.%m.%Y %H:%M:%S') }} UTC.{% endif %}
+    </div>
+  {% endif %}
+  {% include 'partials/import_issues.html' %}
+  <div class="job-actions">
+    <a href="{{ url_for('new_calculation') }}?source=github">Новый расчёт</a>
+    {% if paused %}
+      <button type="button" data-open-token class="secondary">{{ 'Указать токен' if job.connection_mode=='anonymous' else 'Заменить токен' }}</button>
+    {% endif %}
+    {% if paused or job.status=='failed' and job.stage=='calculate' %}
+      <form method="post" action="{{ url_for('resume_import', public_id=public_id) }}">
+        {% if job.last_error_code=='forbidden' and stage==1 %}<button class="secondary" name="action" value="skip">Пропустить источник</button>{% endif %}
+        <button class="primary" {% if job.retry_after_at and job.retry_after_at>now %}data-retry="{{ job.retry_after_at.isoformat() }}" disabled{% elif job.last_error_code in ('missing_token','unauthorized') %}disabled{% endif %}>{{ 'Повторить расчёт' if job.stage=='calculate' else 'Продолжить' }}</button>
+      </form>
+    {% endif %}
+  </div>
+</section>

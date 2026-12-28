@@ -1,0 +1,33 @@
+<input type="hidden" name="draft_id" value="{{ public_id }}">
+{% if problem %}<p class="import-notice warning" role="alert">{{ problem }}</p>{% endif %}
+<div class="repo-entry">
+  <label for="repository">Репозиторий</label>
+  {% if demo %}<small class="demo-label">Имитация GitHub · без сети</small>{% endif %}
+  <div class="repo-input">
+    {{ icon('folder') }}
+    <input id="repository" name="repository" required maxlength="200" value="{{ fields.repository }}" placeholder="owner/repo или ссылка GitHub" autocomplete="off">
+    <button class="secondary" type="submit" name="action" value="verify" formnovalidate>Проверить</button>
+    <button type="submit" name="action" value="profile" hidden formnovalidate>Обновить профиль</button>
+  </div>
+</div>
+{% if notice %}<p class="gh-notice" role="status">{{ notice }}</p>{% endif %}
+<div class="import-fields">
+  <label>Целевая ветка
+    <input name="branch" id="branch" list="branches" value="{{ fields.get('branch','') }}" placeholder="Основная" autocomplete="off">
+    <datalist id="branches">{% for name in branches %}<option value="{{ name }}"></option>{% endfor %}</datalist>
+  </label>
+  <label>Начало периода<input name="period_from" type="date" value="{{ fields.period_from }}" required></label>
+  <label>Конец периода<input name="period_to" type="date" value="{{ fields.period_to }}" required></label>
+</div>
+<div class="import-fields access-row">
+  <label>Срез, UTC<input name="cutoff" type="datetime-local" value="{{ fields.cutoff }}" step="1" required></label>
+  <label>Подключение
+    <select name="mode" id="connection-mode">
+      <option value="anonymous">Анонимно</option>
+      {% if server %}<option value="server" {% if fields.mode=='server' %}selected{% endif %}>Серверный токен</option>{% endif %}
+      <option value="personal" {% if fields.mode=='personal' %}selected{% else %}disabled{% endif %}>Личный токен</option>
+    </select>
+  </label>
+  <button class="token-link" type="button" data-open-token>{{ "Заменить токен" if fields.mode=="personal" else "Указать токен" }}</button>
+</div>
+<small class="gh-notice" id="connection-info" role="status"></small>

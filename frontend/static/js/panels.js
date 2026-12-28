@@ -1,5 +1,5 @@
 const form = document.querySelector(".setup");
-const submit = form?.querySelector("[type=submit]");
+const submit = form?.querySelector(".launch [type=submit]");
 form?.addEventListener("submit", () => {
   submit.disabled = true;
   submit.setAttribute("aria-busy", "true");

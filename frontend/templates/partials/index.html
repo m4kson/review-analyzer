@@ -13,6 +13,13 @@
     {% if not study %}<a class="secondary" href="{{ url_for('new_calculation') }}?snapshot_id={{ result.run.snapshot_id }}&amp;profile_version_id={{ result.profile.id }}">Изменить параметры</a>{% endif %}
   </div>
   <p class="lead">{% if study %}Учебные данные · {{ result.snapshot.educational_source }} · Готовые баллы из таблицы 6 статьи о зрелости{% else %}Ветка {{ result.snapshot.target_branch }} · {{ result.prs|length }} PR в снимке · Срез {{ result.snapshot.cutoff_at|instant }} UTC · {{ result.profile.display_name }} v{{ result.profile.version_number }}{% endif %}</p>
+  {% if result.snapshot.origin == 'github' %}
+    {% if result.snapshot.selection_rule.get('demo') %}<p class="demo-label">Учебные данные · имитация GitHub</p>{% endif %}
+    {% if not result.snapshot.selection_rule.get('scopes', {}).get('cohort') and not result.prs %}
+      <p class="legacy">В выборке нет PR. <a href="{{ url_for('new_calculation') }}?source=github">Изменить ветку или даты</a></p>
+    {% endif %}
+    {% include 'partials/import_issues.html' %}
+  {% endif %}
   <div class="mi-top">
     <article class="card hero">
       <div class="ring" style="--arc:{{ (m.value or 0)|num(8)|replace(',', '.') }}turn"><div><strong>{{ m.value|num(2) }}</strong>MI</div></div>

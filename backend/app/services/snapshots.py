@@ -97,8 +97,10 @@ def _repository_id(session: Session, repo: RepositoryData) -> int:
     return repo_id
 
 
-def _write_history(session: Session, snapshot_id: int, data: SnapshotData) -> None:
-    for kind in SNAPSHOT_SOURCES:
+def _write_history(
+    session: Session, snapshot_id: int, data: SnapshotData, *, incremental=False
+) -> None:
+    for kind in () if incremental else SNAPSHOT_SOURCES:
         source = data.sources.get(kind) or SourceData(
             status="unknown", reason_code="not_provided"
         )
@@ -108,10 +110,29 @@ def _write_history(session: Session, snapshot_id: int, data: SnapshotData) -> No
             )
         )
 
-    actors = [
-        SnapshotActor(snapshot_id=snapshot_id, **_columns(a)) for a in data.actors
-    ]
-    session.add_all(actors)
+    actors = []
+    existing = {}
+    if incremental and data.actors:
+        existing = {
+            row.external_key: row
+            for row in session.scalars(
+                select(SnapshotActor).where(
+                    SnapshotActor.snapshot_id == snapshot_id,
+                    SnapshotActor.external_key.in_(
+                        [a.external_key for a in data.actors]
+                    ),
+                )
+            )
+        }
+    for actor in data.actors:
+        row = existing.get(actor.external_key)
+        if row is None:
+            row = SnapshotActor(snapshot_id=snapshot_id, **_columns(actor))
+            session.add(row)
+        elif row.actor_kind == "unknown":
+            for key, value in _columns(actor).items():
+                setattr(row, key, value)
+        actors.append(row)
     session.flush()
     actor_ids = {a.external_key: a.id for a in actors}
 
@@ -262,28 +283,47 @@ class SnapshotService:
         """Publish one new snapshot, rolling back all writes on any failure."""
         validate_snapshot(data)
         with self._sessions.begin() as session:
-            repo = data.repository
-            snapshot = Snapshot(
-                repository_id=_repository_id(session, repo),
-                repository_full_name=f"{repo.owner_login}/{repo.name}",
-                status="building",
-                **_columns(
-                    data,
-                    "repository",
-                    "actors",
-                    "prs",
-                    "sources",
-                    "team_members",
-                    "defects",
-                    "reports",
-                ),
-            )
-            session.add(snapshot)
-            session.flush()
+            snapshot = self.begin(session, data)
             _write_history(session, snapshot.id, data)
-            snapshot.status = "ready"
-            snapshot.finalized_at = func.clock_timestamp()
+            self.publish(session, snapshot)
             return snapshot.id
+
+    @staticmethod
+    def begin(session: Session, data: SnapshotData) -> Snapshot:
+        repo = data.repository
+        snapshot = Snapshot(
+            repository_id=_repository_id(session, repo),
+            repository_full_name=f"{repo.owner_login}/{repo.name}",
+            status="building",
+            **_columns(
+                data,
+                "repository",
+                "actors",
+                "prs",
+                "sources",
+                "team_members",
+                "defects",
+                "reports",
+            ),
+        )
+        session.add(snapshot)
+        session.flush()
+        return snapshot
+
+    @staticmethod
+    def append(session: Session, snapshot: Snapshot, data: SnapshotData) -> None:
+        if snapshot.status != "building":
+            raise ValueError("Snapshot already published")
+        validate_snapshot(data)
+        _write_history(session, snapshot.id, data, incremental=True)
+
+    @staticmethod
+    def publish(session: Session, snapshot: Snapshot) -> None:
+        if snapshot.status != "building":
+            raise ValueError("Snapshot already published")
+        session.flush()
+        snapshot.status = "ready"
+        snapshot.finalized_at = func.clock_timestamp()
 
     def list_ready(self) -> list[SnapshotSummary]:
         """Newest first. Count stored cards, including any earlier queue history."""

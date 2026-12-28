@@ -6,6 +6,8 @@
     <title>{% block title %}{{ title }}{% endblock %} · Ревью</title>
     <link rel="stylesheet" href="{{ url_for('static', path='css/main.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/maturity.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/import.css') }}">
+    <script defer src="{{ url_for('static', path='js/import.js') }}"></script>
     <script defer src="{{ url_for('static', path='js/maturity.js') }}"></script>
     <script defer src="{{ url_for('static', path='vendor/htmx.min.js') }}"></script>
     <script defer src="{{ url_for('static', path='js/panels.js') }}"></script>
@@ -18,7 +20,7 @@
       </a>
       <nav aria-label="Рабочая область">
         <p>Рабочая область</p>
-        <a href="{{ url_for('new_calculation') }}" {% if request.url.path.endswith('/new') %}aria-current="page"{% endif %}>
+        <a href="{{ url_for('new_calculation') }}" {% if request.url.path.endswith('/new') or job is defined %}aria-current="page"{% endif %}>
           {{ icon('sliders') }} Новый расчёт
         </a>
         {% if result is defined and result.maturity %}

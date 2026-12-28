@@ -1,0 +1,10 @@
+{% if source_issues %}
+<details class="import-notice">
+  <summary>Ограничения источников · {{ source_issues|length }}</summary>
+  <ul>
+    {% for number,source,reason in source_issues %}
+      <li>{% if number %}PR #{{ number }} · {% endif %}{{ import_labels.get(source,source) }} — {{ import_messages.get(reason,reason) }}</li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}

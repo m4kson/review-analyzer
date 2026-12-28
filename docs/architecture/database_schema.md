@@ -135,15 +135,29 @@ erDiagram
 | Поле | Тип | Назначение |
 |---|---|---|
 | `id`, `snapshot_id` | bigint, PK и FK/UQ | Идентификатор задания и его снимок. |
-| `status`, `stage` | text | Состояние `queued`, `running`, `paused`, `succeeded`, `failed`; текущий этап (например, listing, reviews, codecov, finalizing). |
+| `status`, `stage` | text | Состояние `queued`, `running`, `paused`, `succeeded`, `failed` и этап от `pr_listing` до `done`. |
 | `attempt_count` | integer | Число попыток выполнения. |
 | `processed_prs`, `total_prs` | integer | Число завершённых PR и ожидаемый объём; общий объём может быть ещё неизвестен. |
 | `retry_after_at` | timestamptz | Разрешённое время следующей попытки, например после сброса квоты. |
 | `lease_token`, `lease_until` | uuid, timestamptz | Идентификатор владения заданием и срок его действия для защиты от параллельного возобновления. |
-| `last_error_code`, `last_error_message` | text | Код и безопасное пояснение последней ошибки. |
+| `last_error_code` | text | Код причины. Интерфейс выбирает безопасное пояснение по коду. |
+| `public_id`, `owner_hash` | uuid UQ, text | Внешний идентификатор задания и хеш случайной cookie локального браузера. |
+| `profile_version_id`, `run_id` | bigint FK, bigint FK/UQ | Зафиксированная версия профиля и единственный автоматический расчёт. Составные FK проверяют совпадение снимка и профиля. |
+| `connection_mode` | text | Анонимно, серверный токен или личный токен. Режим имитации API фиксируется в `snapshots.selection_rule.demo`. |
 | `created_at`, `updated_at`, `finished_at` | timestamptz | Временные отметки задания. |
 
 Индивидуальные контрольные точки и полнота хранятся в `snapshot_sources` и `pr_sources`. Счётчик прогресса рассчитывается из сохранённых данных при восстановлении после сбоя, а не увеличивается повторно при дублирующей доставке.
+
+Фактическая миграция `0005_import_jobs` уточняет проект из `database_schema.sql`.
+Сообщение исключения не записывается. Ключ автоматического запуска
+`analysis_runs.request_key` равен `import_jobs.public_id`.
+Индекс `import_claim_idx` обслуживает выдачу новых и прерванных заданий.
+Подробности см. в [контракте исполнителя](github_import.md#фоновое-задание).
+
+Вспомогательная таблица `import_secrets` имеет ключ `(public_id, pending)`,
+поля `owner_hash`, `ciphertext bytea` и индекс по `expires_at`. Черновик
+формы получает UUID до создания задания, поэтому здесь нет внешнего ключа на
+`import_jobs`. Временные записи не входят в снимок и расчёт.
 
 ### A4. `snapshot_sources` — полнота источников снимка
 

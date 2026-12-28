@@ -115,6 +115,7 @@ class GitHubClient:
         retries: int = 2,
         max_wait: float = 5,
     ):
+        self.remaining = self.reset_at = None
         self.clock, self.sleep = clock, sleep
         self.retries, self.max_wait = retries, max_wait
         if not 0 <= retries <= 5 or max_wait < 0:
@@ -147,7 +148,11 @@ class GitHubClient:
         self._http.close()
 
     def _get(self, repo, path, source, number=None, page=1, **params):
-        url = f"{API}/repos/{parse_repository(repo)}{path}"
+        url = (
+            f"{API}/repos/{parse_repository(repo)}{path}"
+            if repo
+            else f"{API}/rate_limit"
+        )
         if "per_page" in params:
             params["page"] = page
         for attempt in range(self.retries + 1):
@@ -160,6 +165,13 @@ class GitHubClient:
                 code = "network_error"
             else:
                 status = response.status_code
+                try:
+                    self.remaining = int(response.headers["x-ratelimit-remaining"])
+                    self.reset_at = datetime.fromtimestamp(
+                        int(response.headers["x-ratelimit-reset"]), UTC
+                    )
+                except (KeyError, ValueError, OverflowError, OSError):
+                    self.remaining = self.reset_at = None
                 if status == 200:
                     try:
                         return _clean(response.json(), self._token), response
@@ -213,57 +225,78 @@ class GitHubClient:
             raise GitHubError("repository_mismatch", "repository")
         return item
 
-    def _pages(self, repo, path, source, number=None, *, stop=None, **params):
+    def quota(self):
+        data, _ = self._get(None, "", "quota")
+        try:
+            core = data["resources"]["core"]
+            self.remaining = int(core["remaining"])
+            self.reset_at = datetime.fromtimestamp(int(core["reset"]), UTC)
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
+            raise GitHubError("invalid_response", "quota") from None
+        return self.remaining, self.reset_at
+
+    def page(self, repo: str, source: str, number: int | None, page: int) -> Pages:
+        """A single durable unit. 'bounded' means a following page exists."""
+        params = {}
+        if source == "pr_listing":
+            path = "/pulls"
+            params = {"state": "all", "sort": "created", "direction": "desc"}
+        elif source == "branches":
+            path = "/branches"
+        elif source in PR_ENDPOINTS and type(number) is int and number > 0:
+            path = "/" + PR_ENDPOINTS[source].format(number)
+        else:
+            raise ValueError("Некорректный источник или номер PR")
+        if type(page) is not int or page < 1:
+            raise ValueError("Некорректная страница")
+        data, response = self._get(
+            repo, path, source, number, page, per_page=100, **params
+        )
+        if source == "assignments":
+            if not isinstance(data, dict) or not all(
+                isinstance(data.get(k), list) for k in ("users", "teams")
+            ):
+                raise GitHubError("invalid_response", source, page=page, number=number)
+            data = [
+                {"subject": subject, "team": kind == "teams"}
+                for kind in ("users", "teams")
+                for subject in data[kind]
+            ]
+        if not isinstance(data, list) or not all(isinstance(v, dict) for v in data):
+            raise GitHubError("invalid_response", source, page=page, number=number)
+        try:
+            more = _next(response, page)
+            if more and not data:
+                raise ValueError
+        except (ValueError, KeyError):
+            return Pages(
+                data,
+                1,
+                GitHubError(
+                    "incomplete_pagination", source, page=page + 1, number=number
+                ),
+            )
+        return Pages(data, 1, bounded=more)
+
+    def _pages(self, repo, source, number=None, *, stop=None):
         items = []
         page = 1
         while True:
             try:
-                data, response = self._get(
-                    repo, path, source, number, page, per_page=100, **params
-                )
-                if source == "assignments":
-                    if not isinstance(data, dict) or not all(
-                        isinstance(data.get(k), list) for k in ("users", "teams")
-                    ):
-                        raise GitHubError(
-                            "invalid_response", source, page=page, number=number
-                        )
-                    data = [
-                        {"subject": subject, "team": kind == "teams"}
-                        for kind in ("users", "teams")
-                        for subject in data[kind]
-                    ]
-                if not isinstance(data, list) or not all(
-                    isinstance(v, dict) for v in data
-                ):
-                    raise GitHubError(
-                        "invalid_response", source, page=page, number=number
-                    )
+                batch = self.page(repo, source, number, page)
             except GitHubError as exc:
                 if exc.interrupts:
                     raise
                 return Pages(items, page - 1, exc)
-            items.extend(data)
-            try:
-                more = _next(response, page)
-                if more and not data:
-                    raise ValueError
-            except (ValueError, KeyError):
-                return Pages(
-                    items,
-                    page,
-                    GitHubError(
-                        "incomplete_pagination", source, page=page + 1, number=number
-                    ),
-                )
-            if not more:
-                return Pages(items, page)
-            if stop and stop(data):
+            items.extend(batch.items)
+            if not batch.bounded:
+                return Pages(items, page, batch.error)
+            if stop and stop(batch.items):
                 return Pages(items, page, bounded=True)
             page += 1
 
     def branches(self, repo: str) -> list[str]:
-        result = self._pages(repo, "/branches", "branches")
+        result = self._pages(repo, "branches")
         if result.error:
             raise result.error
         if not all(isinstance(b.get("name"), str) for b in result.items):
@@ -271,15 +304,7 @@ class GitHubClient:
         return list(dict.fromkeys(b["name"] for b in result.items))
 
     def pulls(self, repo: str, *, stop=None) -> Pages:
-        return self._pages(
-            repo,
-            "/pulls",
-            "pr_listing",
-            state="all",
-            sort="created",
-            direction="desc",
-            stop=stop,
-        )
+        return self._pages(repo, "pr_listing", stop=stop)
 
     def pull(self, repo: str, number: int) -> dict:
         if type(number) is not int or number <= 0:
@@ -292,6 +317,4 @@ class GitHubClient:
     def history(self, repo: str, number: int, source: str) -> Pages:
         if type(number) is not int or number <= 0 or source not in PR_ENDPOINTS:
             raise ValueError("Некорректный источник или номер PR")
-        return self._pages(
-            repo, "/" + PR_ENDPOINTS[source].format(number), source, number
-        )
+        return self._pages(repo, source, number)

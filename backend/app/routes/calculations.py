@@ -36,10 +36,14 @@ def new_calculation(request: Request, engine: Database) -> HTMLResponse:
         for key in ("snapshot_id", "profile_version_id")
         if key in request.query_params
     }
+    if request.query_params.get("source") == "github":
+        from app.routes.imports import form_page
+
+        return form_page(request, engine, fields)
     return setup(request, engine, fields, {})
 
 
-def setup(request, engine, fields, errors):
+def setup(request, engine, fields, errors, **context):
     try:
         snapshots = [
             s
@@ -53,6 +57,7 @@ def setup(request, engine, fields, errors):
         request,
         "pages/new_calculation.html",
         {
+            **context,
             "snapshots": snapshots,
             "profiles": profiles,
             "fields": fields,
@@ -130,6 +135,14 @@ def launch_calculation(
 def calculation(request: Request, engine: Database, run_id: int) -> HTMLResponse:
     try:
         result = CalculationService(engine).get(run_id)
+        source_issues = []
+        if result and result.snapshot.origin == "github":
+            from sqlalchemy.orm import Session
+
+            from app.services.imports import issues
+
+            with Session(engine) as session:
+                source_issues = issues(session, result.snapshot.id)
     except SQLAlchemyError:
         return error(request, DB_ERROR, 503)
     if result is None:
@@ -138,6 +151,7 @@ def calculation(request: Request, engine: Database, run_id: int) -> HTMLResponse
         request,
         "pages/maturity.html",
         {
+            "source_issues": source_issues,
             "result": result,
             "groups": metric_groups(result.metrics),
             "report": result.maturity,

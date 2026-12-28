@@ -21,6 +21,10 @@ if (editor) {
   syncEditor();
   const selector = document.querySelector("#profile");
   selector.addEventListener("change", () => {
+    if (selector.form.hasAttribute("data-github")) {
+      selector.form.requestSubmit(selector.form.querySelector("[value=profile]"));
+      return;
+    }
     const params = new URLSearchParams({profile_version_id: selector.value});
     const snapshot = document.querySelector("[name=snapshot_id]:checked");
     if (snapshot) params.set("snapshot_id", snapshot.value);

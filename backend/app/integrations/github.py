@@ -225,6 +225,41 @@ class GitHubClient:
             raise GitHubError("repository_mismatch", "repository")
         return item
 
+    def commit_parents(self, repo: str, commit: str) -> list[str]:
+        if not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", commit):
+            raise GitHubError("invalid_response", "commit")
+        data, _ = self._get(repo, f"/commits/{commit}", "commit")
+        if (
+            isinstance(data, dict)
+            and data.get("sha") == commit
+            and isinstance(data.get("parents"), list)
+        ):
+            parents = [
+                p.get("sha") if isinstance(p, dict) else None for p in data["parents"]
+            ]
+            if all(
+                isinstance(p, str)
+                and len(p) == len(commit)
+                and re.fullmatch("[a-f0-9]+", p)
+                and p != commit
+                for p in parents
+            ):
+                return parents
+        raise GitHubError("invalid_response", "commit")
+
+    def introduced_by(self, repo, commit, number, merge_sha):
+        data, response = self._get(
+            repo, f"/commits/{commit}/pulls", "commit_prs", per_page=100
+        )
+        if not isinstance(data, list) or "next" in response.links:
+            return False
+        merged = [p for p in data if isinstance(p, dict) and p.get("merged_at")]
+        return (
+            len(merged) == 1
+            and merged[0].get("number") == number
+            and merged[0].get("merge_commit_sha", merge_sha) == merge_sha
+        )
+
     def quota(self):
         data, _ = self._get(None, "", "quota")
         try:

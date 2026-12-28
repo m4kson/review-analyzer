@@ -79,3 +79,17 @@ p.demo-label { margin-bottom: 12px; }
   .repo-input svg { top: 12px; }
   .repo-input button { width: 100%; }
 }
+
+.codecov-option { display: flex; align-items: center; gap: 10px; margin-top: 20px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.codecov-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--action); cursor: pointer; }
+#codecov-note { margin: 6px 0 0 28px; color: var(--secondary); font-size: 15px; line-height: 1.45; }
+.tci-status { display: block; margin-left: auto; max-width: 260px; white-space: normal; text-wrap: balance; color: var(--secondary); font-size: 13px; font-weight: 400; }
+.tci-pairs { display: grid; gap: 14px; margin-block: 18px; }
+.tci-pair { min-width: 0; border: 1px solid var(--line); padding: 18px; border-radius: 12px; }
+.tci-pair header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.tci-pair a { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; color: var(--action); font-weight: 600; }
+.tci-pair a:hover { text-decoration: underline; }
+.tci-pair svg { width: 16px; height: 16px; }
+.tci-pair section { display: grid; gap: 5px; border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; font-size: 14px; }
+.tci-pair code { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.tci-pair small { display: block; color: var(--secondary); margin-top: 4px; font-size: 13px; line-height: 1.5; }

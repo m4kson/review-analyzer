@@ -1,29 +1,40 @@
 {% set live=job.status in ('queued','running') %}
 {% set paused=job.status=='paused' %}
-{% set stage=0 if job.stage=='pr_listing' else 1 if job.stage in ('detail','timeline','reviews','issue_comments','review_comments','commits','assignments','save_pr') else 2 if job.stage=='publish' else 3 %}
+{% set stage=0 if job.stage=='pr_listing' else 1 if job.stage in ('detail','timeline','reviews','issue_comments','review_comments','commits','assignments','save_pr') else 2 if job.stage=='codecov' else (3 if snap.codecov_requested else 2) if job.stage=='publish' else (4 if snap.codecov_requested else 3) %}
+{% set steps=['Проверка доступа к репозиторию','Отбор PR по периоду','Загрузка карточек и событий PR'] + (['Получение отчётов Codecov'] if snap.codecov_requested else []) + ['Публикация снимка','Расчёт метрик и индекса зрелости'] %}
+{% set waiting=live and job.retry_after_at and job.last_error_code %}
 <section id="import-status" {% if live %}hx-get="{{ url_for('import_status', public_id=public_id) }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
   <h1>{{ 'Импорт приостановлен' if paused else 'Выполняется расчёт' if live else 'Ошибка расчёта' if job.stage=='calculate' else 'Ошибка импорта' }}</h1>
   <p class="lead">{{ snap.repository_full_name }} &nbsp; / &nbsp; {{ snap.target_branch }} &nbsp; / &nbsp; {{ snap.period_from.strftime('%d.%m.%Y') }} — {{ snap.period_to.strftime('%d.%m.%Y') }} &nbsp; / &nbsp; {{ profile.display_name }} · v{{ profile.version_number }}{% if demo %} · Имитация GitHub{% endif %}</p>
   <article class="card progress-card">
     <div class="progress-title">
       <h2>{{ import_labels.get(job.stage,job.stage) }}{% if op.number %} · #{{ op.number }}{% endif %}</h2>
+      {% if job.stage=='codecov' %}
+      <strong role="status">Пар обработано {{ coverage.checkpoint.done }} из {{ coverage.expected_count }}</strong>
+      {% else %}
       <strong role="status">{{ job.processed_prs }}{% if job.total_prs is not none %} из {{ job.total_prs }}{% endif %} PR{% if job.total_prs %} · {{ (job.processed_prs / job.total_prs)|pct }}{% endif %}</strong>
+      {% endif %}
     </div>
-    {% if job.total_prs %}<progress max="{{ job.total_prs }}" value="{{ job.processed_prs }}" aria-label="Обработано PR"></progress>
+    {% if job.stage=='codecov' and coverage.expected_count %}
+      <progress max="{{ coverage.expected_count }}" value="{{ coverage.checkpoint.done }}" aria-label="Обработано пар"></progress>
+    {% elif job.total_prs %}<progress max="{{ job.total_prs }}" value="{{ job.processed_prs }}" aria-label="Обработано PR"></progress>
     {% elif job.total_prs==0 %}<p class="import-notice">В выборке нет PR. Можно изменить ветку или даты.</p>
     {% else %}<progress aria-label="Определяем объём выборки"></progress>{% endif %}
-    {% for text in ['Проверка доступа к репозиторию','Отбор PR по периоду','Загрузка карточек и событий PR','Публикация снимка','Расчёт метрик и индекса зрелости'] %}
+    {% for text in steps %}
       <div class="step-line"><span>{{ text }}</span>
         <span class="chip {{ 'upcoming' if loop.index0>stage+1 else '' }}">{{ 'Готово' if loop.index0<=stage else 'В очереди' if loop.index0>stage+1 or job.status=='queued' else 'Пауза' if paused else 'Выполняется' if live else 'Ошибка' }}</span>
       </div>
     {% endfor %}
     <p class="step-sub">
+      {% if coverage %}Пригодных отчётов Codecov — {{ coverage.source_details.valid_reports }} · Сопоставимых пар — {{ coverage.collected_count }} из {{ coverage.expected_count }} · PR обработано {{ job.processed_prs }}<br>{% endif %}
       Снимок №{{ snap.id }} · Срез {{ snap.cutoff_at|instant }} UTC
       {% if stage<2 and job.stage!='save_pr' %} · Страница {{ op.page }}{% endif %}
       · {{ {'server':'Серверный токен','anonymous':'Анонимно','personal':'Личный токен'}.get(job.connection_mode) }}
     </p>
   </article>
-  {% if live %}
+  {% if waiting %}
+    <p class="import-notice warning" role="status">{{ import_messages[job.last_error_code] }}. Повторим автоматически после {{ job.retry_after_at|instant }} UTC. История GitHub сохранена.</p>
+  {% elif live %}
     <p class="step-sub">{% if job.status=='queued' %}Ожидаем исполнителя. Проверьте, что процесс импорта запущен.{% elif job.lease_until<=now %}Исполнитель прерван. После запуска он продолжит сбор с сохранённой позиции.{% else %}Прогресс сохранён. Эту страницу можно открыть повторно в том же браузере.{% endif %}</p>
   {% else %}
     <div class="import-notice {{ '' if job.last_error_code=='token_updated' else 'warning' }}" role="status">

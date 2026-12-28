@@ -1,0 +1,50 @@
+<h3>Изменение покрытия тестами</h3>
+<p>Для каждого слитого PR сравниваем общее покрытие проекта в целевой ветке сразу после интеграции и непосредственно перед ней. В среднее входят только сопоставимые пары.</p>
+<div class="formula">TCI = Σ (покрытие после − покрытие до) / число пригодных пар</div>
+{% if tci.expression %}<p>{{ tci.expression }}</p>{% else %}<p>{{ row.status }}. Среднее не определено.</p>{% endif %}
+{% set methods = {
+  'merge':'Слияние. Первый родитель — предыдущее состояние ветки, второй совпадает с вершиной PR.',
+  'single':'Один коммит. При squash и rebase границы совпадают.',
+  'squash':'Squash. Единственный родитель совпадает с базой PR из нескольких коммитов.',
+  'rebase':'Rebase. Проверена вся цепочка коммитов PR до исходной базы.'
+} %}
+<div class="tci-pairs">
+{% for pair in tci.pairs %}
+  {% set obs=pair.obs %}
+  {% set detail=obs.details %}
+  {% set pr_url = url_for('pr_details', run_id=result.run.id, snapshot_id=result.run.snapshot_id, pr_number=obs.pr_number) ~ '?metric=tci' %}
+  <article class="tci-pair">
+    <header>
+      <a id="pr-{{ obs.pr_number }}" href="{{ pr_url }}"
+         {% if request.headers.get("HX-Request") == "true" %}
+           hx-get="{{ pr_url }}" hx-target="#pr-panel" hx-sync="closest .tci-pairs:replace"
+           aria-controls="pr-panel" aria-haspopup="dialog"
+         {% endif %}>PR #{{ obs.pr_number }} {{ icon('arrow') }}</a>
+      <strong>{{ obs.observed_value|tci_value if obs.observed_value is not none else 'Исключён' }}</strong>
+    </header>
+    {% if detail.merged_at %}<small>Интеграция {{ detail.merged_at|moment }} UTC</small>{% endif %}
+    {% if detail.method in methods %}<p>{{ methods[detail.method] }}</p>{% endif %}
+    {% if obs.observed_value is none %}<p class="missing">{{ obs.reason_code|reason }}</p>{% else %}
+      <p>Отчёты сопоставимы. {{ pair.sides[1].value }} − {{ pair.sides[0].value }} = {{ obs.observed_value|tci_value }}</p>
+    {% endif %}
+    {% if detail.method and obs.observed_value is not none %}
+      <small>Совпадают набор файлов, состав загрузок, флаги и доступные параметры конфигурации.</small>
+    {% endif %}
+    {% for side in pair.sides if side.commit or side.id %}
+      {% set data=side.report %}
+      <section>
+        <header><b>{{ 'До' if side.position=='before' else 'После' }}</b><b>{{ side.value }}</b></header>
+        {% if side.commit_link %}<a href="{{ side.commit_link }}" target="_blank" rel="noopener noreferrer"><code>{{ side.commit }}</code></a>
+        {% elif side.commit %}<code>{{ side.commit }}</code>{% endif %}
+        {% if data.reason %}<small>{{ data.reason|reason }}</small>{% endif %}
+        {% if side.report_link %}<a href="{{ side.report_link }}" target="_blank" rel="noopener noreferrer">Отчёт Codecov ↗</a>{% endif %}
+        {% if data.sessions %}<small>Файлов {{ data.files }} · Загрузок {{ data.sessions }}{% if data.flags is number %} · Флагов {{ data.flags }}{% endif %}</small>{% endif %}
+        {% if data.report_at %}
+          <small>{{ 'Последняя обработка загрузок (косвенное подтверждение)' if data.time_basis=='processed_uploads' else 'Публикация' }} · {{ data.report_at|moment }} UTC</small>
+        {% endif %}
+        {% if data.observed_at %}<small>Получено приложением · {{ data.observed_at|moment }} UTC</small>{% endif %}
+      </section>
+    {% endfor %}
+  </article>
+{% endfor %}
+</div>

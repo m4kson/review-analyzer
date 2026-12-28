@@ -63,6 +63,7 @@
               <td><span class="mobile-label">Балл</span>{{ r.score|num }}</td>
               <td class="metric-status" data-admitted="{{ r.admitted|int }}">
                 {% if not r.admitted %}<span class="missing">{{ row.status if r.reason=='missing' else admissions[r.reason] }}</span>{% endif %}
+                {% if row.code=='TCI' and not study and r.admitted %}<small>{{ row.status }}</small>{% endif %}
                 {% if study %}{{ 'Таблица 6' if r.admitted }}{% else %}<div>{{ row.coverage }}</div>{% endif %}
               </td>
               {% else %}

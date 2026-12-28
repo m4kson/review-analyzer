@@ -82,6 +82,21 @@ def duration(seconds: Decimal) -> str:
 
 # Explanations for the raw and coverage statuses emitted by the metric services.
 METRIC_REASONS = {
+    "outside_coverage_cohort": "PR не входит в число слитых PR выбранной когорты",
+    "codecov_not_requested": "Источник не запрашивался",
+    "codecov_missing": "Отчёт Codecov отсутствует",
+    "codecov_pending": "Отчёт Codecov ещё обрабатывается",
+    "codecov_failed": "Проверка CI или обработка отчёта завершилась ошибкой",
+    "codecov_quota": "Исчерпана квота Codecov",
+    "codecov_temporary": "Временный сбой Codecov",
+    "codecov_invalid": "Некорректный ответ Codecov",
+    "codecov_access": "Нет доступа к отчёту Codecov",
+    "codecov_scope": "Не подтверждён состав отчёта Codecov",
+    "codecov_sha_mismatch": "SHA в ответе Codecov не совпадает с запросом",
+    "codecov_repo_mismatch": "Отчёт другого репозитория",
+    "commit_unavailable": "GitHub не подтвердил историю коммита",
+    "ambiguous_integration": "Не удалось однозначно определить коммиты до и после интеграции",
+    "unknown_report_time": "Доступность отчёта на срезе не подтверждена",
     "missing_diff": "Нет списка изменённых строк",
     "unverified_diff": "Набор изменённых строк не подтверждён",
     "incomplete_line_log": "Журнал просмотра неполный",
@@ -307,6 +322,8 @@ def timeline(history: SnapshotHistory, pr: PRResult) -> list[TimelineEntry]:
                 note = "Начало интервала"
             elif role == "first_response":
                 note = "Первый учтённый отклик"
+            elif role == "merge":
+                note = "Интеграция PR · основание TCI"
             elif link.reason_code:
                 note = reason(link.reason_code)
         elif event.occurred_at and event.occurred_at > history.snapshot.cutoff_at:
@@ -374,13 +391,21 @@ def target(rule):
     return value.replace(".", ",") + " " + unit
 
 
-def substitution(rule, value):
+def substitution(rule, value, metric=None):
     if value is None:
         return "Нет исходного значения"
     x = Fraction(value)
     fact = format(value, "f")
     if "." in fact:
         fact = fact.rstrip("0").rstrip(".")
+    if (
+        metric is not None
+        and metric.metric_code == "TCI"
+        and metric.numerator is not None
+        and metric.denominator
+        and metric.denominator > 1
+    ):
+        fact = f"({metric.numerator} / {metric.denominator})"
     if rule["unit"] == "hours":
         x /= 3600
         fact = f"({fact} / 3600)"
@@ -438,4 +463,75 @@ templates.env.globals.update(
         "supplied": "Готовый балл из статьи",
         "withheld": "Искусственный пропуск",
     },
+)
+
+
+def tci_value(value):
+    if value is None:
+        return "—"
+    return ("+" if value > 0 else "") + metric_value(
+        value, "percentage_points"
+    ).replace("-", "−")
+
+
+def tci_context(result):
+    from app.integrations.github import parse_repository
+    from app.integrations.github_mapping import sha
+
+    snapshot = result.snapshot
+    try:
+        repo = parse_repository(snapshot.repository_full_name)
+    except ValueError:
+        repo = None
+    remote = (
+        repo and snapshot.origin == "github" and not snapshot.selection_rule.get("demo")
+    )
+    rows = []
+    terms = []
+    for finding in result.observations["TCI"]:
+        obs = finding.observation
+        detail = obs.details
+        values = []
+        for side in ("before", "after"):
+            commit = sha(detail.get(side + "_sha"))
+            report = detail.get(side) or {}
+            amount = detail.get(side + "_percent")
+            link = remote and commit
+            values.append(
+                {
+                    "position": side,
+                    "commit": commit,
+                    "report": report,
+                    "id": detail.get(side + "_report_id"),
+                    "value": format(Decimal(amount), "f").replace(".", ",") + " %"
+                    if amount is not None
+                    else "—",
+                    "commit_link": f"https://github.com/{repo}/commit/{commit}"
+                    if link
+                    else None,
+                    "report_link": f"https://app.codecov.io/gh/{repo}/commit/{commit}"
+                    if link
+                    and report.get("provider") == "codecov"
+                    and report.get("status") == "valid"
+                    else None,
+                }
+            )
+        if obs.observed_value is not None:
+            terms.append(str(obs.observed_value).replace(".", ","))
+        rows.append({"obs": obs, "sides": values})
+    metric = result.metrics["TCI"]
+    expression = None
+    if terms:
+        operands = (
+            " + ".join(terms).replace("+ -", "− ")
+            if len(terms) <= 8
+            else str(metric.numerator).replace(".", ",")
+        )
+        expression = f"({operands}) / {len(terms)} ≈ {tci_value(metric.raw_value)}"
+    return {"pairs": rows, "expression": expression}
+
+
+templates.env.filters.update(
+    tci_value=tci_value,
+    moment=lambda text: instant(datetime.fromisoformat(text)) if text else "—",
 )

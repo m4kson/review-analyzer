@@ -10,9 +10,14 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.db.models import ProfileVersion, Snapshot
+from app.db.models import ProfileVersion, Snapshot, SnapshotSource
 from app.integrations.github import parse_repository, server_token, utc_now
-from app.integrations.github_demo import REPO, demo_enabled, github_client
+from app.integrations.github_demo import (
+    COVERAGE_REPO,
+    REPO,
+    demo_enabled,
+    github_client,
+)
 from app.integrations.github_errors import GitHubError
 from app.routes.calculations import DB_ERROR, Database, error, settings, setup, valid_id
 from app.services import github_credentials as vault
@@ -20,12 +25,13 @@ from app.services import import_steps as steps
 from app.services.imports import Imports, issues, owned
 from app.services.profiles import InvalidProfile
 from app.services.selection import Selection
-from app.views import templates
+from app.views import METRIC_REASONS, templates
 
 router = APIRouter(prefix="/imports", include_in_schema=False)
 COOKIE = "review_owner"
 NO_STORE = {"Cache-Control": "no-store"}
 MESSAGES = {
+    **METRIC_REASONS,
     "primary_limit": "Исчерпана основная квота GitHub. Дождитесь сброса или укажите токен с доступной квотой.",
     "secondary_limit": "GitHub временно ограничил частоту запросов. Дождитесь разрешённого времени.",
     "unauthorized": "Токен недействителен, истёк или отозван. Введите другой токен.",
@@ -75,6 +81,7 @@ LABELS = {
     "assignments": "Назначения",
     "queue_history": "Очередь",
     "save_pr": "Сохранение PR",
+    "codecov": "Получение отчётов Codecov",
     "publish": "Публикация снимка",
     "calculate": "Расчёт метрик и MI",
     "done": "Расчёт готов",
@@ -204,6 +211,7 @@ def launch_import(
                     "mode",
                     "profile_version_id",
                     "full_queue",
+                    "codecov",
                 )
             }
             return form_page(request, engine, fields)
@@ -215,8 +223,10 @@ def launch_import(
             ):
                 fields["repository"] = ""
             raise
-        if demo and repo != REPO:
-            raise ValueError("Для демонстрации используйте demo/review.")
+        if demo and repo not in (REPO, COVERAGE_REPO):
+            raise ValueError(
+                "Для демонстрации используйте demo/review или demo/coverage."
+            )
         with github_client(token, demo=demo) as client:
             project = client.repository(repo)
             branches = client.branches(repo)
@@ -248,6 +258,7 @@ def launch_import(
             int(profile),
             mode,
             demo=demo,
+            codecov=fields.get("codecov") == "1",
             fields=fields if "edit_profile" in fields else None,
         )
         return destination(key)
@@ -404,6 +415,9 @@ def import_status(public_id: UUID, request: Request, engine: Database) -> Respon
                 "job": job,
                 "snap": snap,
                 "op": operation,
+                "coverage": s.get(SnapshotSource, (job.snapshot_id, "codecov"))
+                if snap.codecov_requested
+                else None,
                 "public_id": public_id,
                 "demo": snap.selection_rule["demo"],
                 "now": jobs.clock(),

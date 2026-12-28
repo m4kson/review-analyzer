@@ -1,14 +1,18 @@
 {% from "partials/icons.html" import icon %}
 {% from "partials/values.html" import value %}
-{% set back = url_for('frt_details', run_id=result.run.id) %}
+{% set back = url_for('score_details',run_id=result.run.id,code='tci') if origin_metric=='tci' else url_for('frt_details', run_id=result.run.id) %}
 <header class="panel-top">
-  <a class="back" data-close href="{{ back }}#pr-{{ card.pr_number }}">{{ icon('arrow') }} Назад к FRT</a>
+  <a class="back" data-close href="{{ back }}#pr-{{ card.pr_number }}">{{ icon('arrow') }} Назад к {{ origin_metric|upper }}</a>
   <a class="close" data-close href="{{ back }}#pr-{{ card.pr_number }}" aria-label="Закрыть панель PR">{{ icon('close') }}</a>
 </header>
 <div class="panel-content">
   <span class="section-label">{{ result.snapshot.repository_full_name }} · {{ result.snapshot.target_branch }}</span>
   <h2 id="pr-title">PR #{{ card.pr_number }}{% if card.title %} · {{ card.title }}{% endif %}</h2>
+  {% if origin_metric=='tci' %}
+  <div class="formula">TCI · {{ pr.observation.observed_value|tci_value if pr.observation.observed_value is not none else pr.observation.reason_code|reason }}</div>
+  {% else %}
   <div class="formula">{{ icon('clock') }} FRT {{ value(pr.observation.observed_value, pr.observation.reason_code) }}</div>
+  {% endif %}
   <h3>Хронология PR <small>UTC</small></h3>
   <ol class="timeline">
     {% for event in events %}

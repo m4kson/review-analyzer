@@ -91,11 +91,53 @@ def report_delta(ctx: Context, merge: Finding) -> Finding:
             merge.status,
             subject="coverage_pair" if pair else "pr",
         )
+    snapshot = ctx.history.snapshot
     if not pair:
-        return Finding(n, None, "missing_report_pair", "source_missing")
+        disabled = snapshot.origin == "github" and not snapshot.codecov_requested
+        return Finding(
+            n,
+            None,
+            "codecov_not_requested" if disabled else "missing_report_pair",
+            "source_missing",
+            details={"merged_at": item.window.merged.isoformat()},
+        )
+
+    before = ctx.history.reports.get(pair.before_report_id)
+    after = ctx.history.reports.get(pair.after_report_id)
+    proof = pair.integration_evidence or {}
+    details = {
+        "merged_at": item.window.merged.isoformat(),
+        "method": proof.get("method"),
+        "pair_status": pair.pair_status,
+        "before_sha": pair.before_sha,
+        "after_sha": pair.after_sha,
+        "before_report_id": pair.before_report_id,
+        "after_report_id": pair.after_report_id,
+    }
+    for side, report in (("before", before), ("after", after)):
+        if report is None:
+            continue
+        meta = report.raw_payload or {}
+        if report.coverage_percent is not None:
+            details[side + "_percent"] = str(report.coverage_percent)
+        details[side] = {
+            "time_basis": meta.get("time_basis"),
+            "report_at": report.report_at.isoformat() if report.report_at else None,
+            "observed_at": report.observed_at.isoformat()
+            if report.observed_at
+            else None,
+            "reason": report.reason_code,
+            "files": meta.get("files"),
+            "sessions": meta.get("sessions"),
+            "flags": meta.get("flags_count"),
+            "provider": meta.get("provider"),
+            "status": report.report_status,
+        }
 
     def missing(reason, status="incomplete_source"):
-        return Finding(n, None, reason, status, subject="coverage_pair")
+        return Finding(
+            n, None, reason, status, subject="coverage_pair", details=details
+        )
 
     if pair.pair_status != "verified":
         return missing(
@@ -116,8 +158,6 @@ def report_delta(ctx: Context, merge: Finding) -> Finding:
     for sha in (event.commit_sha, item.pr.card.observed_merge_sha):
         if sha and sha.lower() != pair.after_sha.lower():
             return missing("merge_sha_mismatch", "invalid_data")
-    before = ctx.history.reports.get(pair.before_report_id)
-    after = ctx.history.reports.get(pair.after_report_id)
     if (
         not before
         or not after
@@ -128,6 +168,11 @@ def report_delta(ctx: Context, merge: Finding) -> Finding:
     if (
         before.sha.lower() != pair.before_sha.lower()
         or after.sha.lower() != pair.after_sha.lower()
+        or any(
+            (r.raw_payload or {}).get("repository", snapshot.repository_full_name)
+            != snapshot.repository_full_name
+            for r in (before, after)
+        )
         or before.scope_key != after.scope_key
         or before.scope_key.split(":")[0] != "overall"
     ):
@@ -143,14 +188,7 @@ def report_delta(ctx: Context, merge: Finding) -> Finding:
         "verified_pair",
         links=[Evidence(event.id, "merge", "used")],
         subject="coverage_pair",
-        details={
-            "before_percent": str(before.coverage_percent),
-            "after_percent": str(after.coverage_percent),
-            "before_sha": pair.before_sha,
-            "after_sha": pair.after_sha,
-            "before_report_id": before.id,
-            "after_report_id": after.id,
-        },
+        details=details,
     )
 
 

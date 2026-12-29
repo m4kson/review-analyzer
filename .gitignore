@@ -226,3 +226,8 @@ __marimo__/
 
 scripts/
 .agents
+
+# Temporarily keep project documentation local
+/docs/
+/AGENTS.md
+/README.md

@@ -1,26 +1,78 @@
 {% from "partials/icons.html" import icon %}
 {% from "partials/values.html" import value %}
-{% set back = url_for('score_details',run_id=result.run.id,code='tci') if origin_metric=='tci' else url_for('frt_details', run_id=result.run.id) %}
 <header class="panel-top">
-  <a class="back" data-close href="{{ back }}#pr-{{ card.pr_number }}">{{ icon('arrow') }} Назад к {{ origin_metric|upper }}</a>
-  <a class="close" data-close href="{{ back }}#pr-{{ card.pr_number }}" aria-label="Закрыть панель PR">{{ icon('close') }}</a>
+  <a class="back" data-close href="{{ back }}">{{ icon('arrow') }} Назад к {{ back_label }}</a>
+  <a class="close" data-close href="{{ back }}" aria-label="Закрыть панель PR">{{ icon('close') }}</a>
 </header>
-<div class="panel-content">
-  <span class="section-label">{{ result.snapshot.repository_full_name }} · {{ result.snapshot.target_branch }}</span>
+<div class="panel-content pr-detail">
+  <span class="section-label">{{ result.snapshot.repository_full_name }} · {{ card.cutoff_base_ref or 'Ветка неизвестна' }}</span>
   <h2 id="pr-title">PR #{{ card.pr_number }}{% if card.title %} · {{ card.title }}{% endif %}</h2>
-  {% if origin_metric=='tci' %}
-  <div class="formula">TCI · {{ pr.observation.observed_value|tci_value if pr.observation.observed_value is not none else pr.observation.reason_code|reason }}</div>
-  {% else %}
-  <div class="formula">{{ icon('clock') }} FRT {{ value(pr.observation.observed_value, pr.observation.reason_code) }}</div>
+  <p>{{ actors.get(card.author_id,'Автор неизвестен') }} · {{ card.pr_created_at|instant ~ ' UTC' if card.pr_created_at else 'Время создания неизвестно' }}</p>
+  <p>На срезе {{ result.snapshot.cutoff_at|instant }} UTC · <b>
+    {% if card.cutoff_state=='open' and card.cutoff_draft %}Черновик
+    {% elif card.cutoff_state=='open' and card.cutoff_draft is none %}Готовность неизвестна
+    {% elif card.cutoff_state=='open' and (observations.FRT.reason_code=='no_response' or observations.RB and observations.RB.reason_code=='awaiting_response') %}Ожидает ответа
+    {% else %}{{ states[card.cutoff_state] }}{% endif %}</b>
+  </p>
+  {% if card.scope=='queue_history' %}<p class="chip">Создан до начала периода</p>{% endif %}
+  {% if github %}<p><a href="{{ github }}" target="_blank" rel="noopener noreferrer">Открыть в GitHub ↗</a></p>{% endif %}
+  <dl class="pr-durations">
+    {% for key in ('RCT','FRT','TTM') %}
+      {% set item=observations.get(key) %}
+      <div {% if key==code %}class="selected"{% endif %}><dt>{{ key }} · {{ catalog[key].name }}</dt>
+        <dd>{{ value(item.observed_value,item.reason_code) if item else value(none, 'not_in_run') }}</dd>
+      </div>
+    {% endfor %}
+  </dl>
+  {% if code %}
+    <div class="formula">{{ code }} ·
+      {% set selected=observations.get(code) %}
+      {% if code=='RU' %}Участие в ревью{% if actor %} · {{ actors[actor] }}{% endif %}
+      {% elif code=='DDR' %}Связь с зарегистрированным дефектом
+      {% elif code=='TCI' and selected.observed_value is not none %}{{ selected.observed_value|tci_value }}
+      {% else %}{{ selected.reason_code|reason }}{% endif %}
+    </div>
   {% endif %}
+  {% for defect_id, reason_code in defects %}
+    <p>Дефект №{{ defect_id }} · {{ reason_code|reason }}</p>
+  {% endfor %}
+  {% if reports %}
+    <h3>Отчёты покрытия · TCI</h3>
+    {% for position, report in reports.items() %}
+      <div id="report-{{ report.id }}" class="report-entry">
+        <b>{{ 'До' if position=='before' else 'После' }} · {{ report.coverage_percent|string|replace('.',',') ~ ' %' if report.coverage_percent is not none else 'Нет значения' }}</b>
+        <code>{{ report.sha }}</code>
+        {% if report.report_at %}<small>{{ 'Обработка загрузок (косвенное подтверждение)' if report.raw_payload.time_basis=='processed_uploads' else 'Публикация' }} · {{ report.report_at|instant }} UTC</small>{% endif %}
+        {% if report.reason_code %}<p class="missing">{{ report.reason_code|reason }}</p>{% endif %}
+      </div>
+    {% endfor %}
+  {% endif %}
+  <h3>Назначения ревьюеров</h3>
+  {% for assignment in assignments %}
+    <p>{{ actors[assignment.reviewer_id] }} · {{ {'requested':'Запрошено ревью','removed':'Назначение снято','observed_requested':'Назначение на момент сбора'}[assignment.event_kind] }}
+      <small>{{ assignment.occurred_at|instant ~ ' UTC' if assignment.occurred_at else 'Время неизвестно' }}{% if assignment.occurred_at and assignment.occurred_at>result.snapshot.cutoff_at %} · После среза{% endif %}</small></p>
+  {% else %}
+    <p>{{ 'Нет назначений' if sources.assignments and sources.assignments.status=='complete' else 'Нет подтверждённых данных о назначениях' }}</p>
+  {% endfor %}
+  <h3>Фактические участники</h3>
+  {% if observations.AR and observations.AR.observed_value is not none %}
+    <p>Участников по правилам профиля · {{ observations.AR.observed_value }}</p>
+  {% else %}<p class="missing">{{ observations.AR.reason_code|reason if observations.AR else 'Состав участников не рассчитан' }}</p>{% endif %}
+  {% for person in participants %}
+    <a class="participant" href="#event-{{ person.first_qualifying_event_id }}">{{ actors[person.actor_id] }} · первое действие ↓</a>
+  {% endfor %}
   <h3>Хронология PR <small>UTC</small></h3>
+  {% for source,title in {'detail':'карточка PR','timeline':'хронология','issue_comments':'общие комментарии','review_comments':'построчные комментарии','reviews':'ревью'}.items() %}
+    {% if sources[source] and sources[source].status in ('partial','unavailable','error') %}<p class="missing">Неполная история · {{ title }}</p>{% endif %}
+  {% endfor %}
   <ol class="timeline">
     {% for event in events %}
       <li class="{{ event.role or 'other' }}" {% if event.event_id %}id="event-{{ event.event_id }}"{% endif %}>
         {% if event.at %}<time datetime="{{ event.at.isoformat() }}">{{ event.at|instant }}</time>{% else %}<span>Время неизвестно</span>{% endif %}
         <h4>{{ event.title }} <span>· {{ event.actor }}</span></h4>
+        {% if event.sha %}<code>SHA {{ event.sha }}</code>{% endif %}
         {% if event.body %}<p class="comment">{{ event.body }}</p>{% endif %}
-        {% if event.note %}<p class="note">{% if event.role == 'first_response' %}{{ icon('check') }}{% endif %}{{ event.note }}</p>{% endif %}
+        {% if event.note %}<p class="note">{% if event.role %}{{ icon('check') }}{% endif %}{{ event.note }}</p>{% endif %}
       </li>
     {% else %}
       <li>В снимке нет событий этого PR.</li>

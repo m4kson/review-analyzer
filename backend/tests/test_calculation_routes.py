@@ -156,7 +156,7 @@ def saved_page(monkeypatch, metrics, report=None):
         maturity=report,
     )
 
-    def get(self, run_id):
+    def get(self, run_id, *, for_metric=None):
         assert run_id == 17
         return result
 
@@ -327,7 +327,7 @@ def test_demo_through_saved_result_and_panels(database, web, monkeypatch):
     assert "20 мин" in metric.text and "Нет подходящего отклика" in metric.text
     for number in (101, 102):
         assert f"{url}/snapshots/{snapshot_id}/prs/{number}" in metric.text
-    first = web.get(f"{url}/snapshots/{snapshot_id}/prs/101", headers=HX)
+    first = web.get(f"{url}/snapshots/{snapshot_id}/prs/101?metric=frt", headers=HX)
     assert first.status_code == 200
     assert "Назад к FRT" in first.text and "Начало интервала" in first.text
     assert "Исключено действие автора PR" in first.text
@@ -337,7 +337,7 @@ def test_demo_through_saved_result_and_panels(database, web, monkeypatch):
         < first.text.index("10:05:00")
         < first.text.index("10:20:00")
     )
-    second = web.get(f"{url}/snapshots/{snapshot_id}/prs/102", headers=HX)
+    second = web.get(f"{url}/snapshots/{snapshot_id}/prs/102?metric=frt", headers=HX)
     assert "Нет подходящего отклика при полной истории" in second.text
     assert "Первый учтённый отклик" not in second.text
     assert web.get(url).text == page.text
@@ -364,7 +364,7 @@ def test_unavailable_metric_and_escaped_card(database, web):
     assert "История неполная" in web.get(url).text
     metric = web.get(f"{url}/metrics/frt")
     assert "<html" in metric.text and "&lt;script&gt;" in metric.text
-    card = web.get(f"{url}/snapshots/{snapshot_id}/prs/303", headers=HX)
+    card = web.get(f"{url}/snapshots/{snapshot_id}/prs/303?metric=frt", headers=HX)
     assert "Начало интервала по карточке PR" in card.text
     assert "&lt;img" in card.text and "<img" not in card.text
     assert web.get("/calculations/0").status_code == 404

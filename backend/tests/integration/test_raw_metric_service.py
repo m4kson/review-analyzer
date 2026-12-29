@@ -219,3 +219,26 @@ def test_partial_history_and_empty_snapshot(database):
     assert len(empty.metrics) == 12
     assert all(m.raw_value is None and m.raw_reason for m in empty.metrics.values())
     assert empty.metrics["AR"].raw_status == "zero_denominator"
+
+
+def test_history_all_saved_scopes_and_report_ownership(database, web):
+    first, other = run(database, prepared()), run(database, prepared())
+    prefix = f"/calculations/{first.run.id}"
+    card = f"{prefix}/snapshots/{first.run.snapshot_id}/prs/7"
+    for code in first.metrics:
+        listing = web.get(f"{prefix}/history?metric={code}")
+        assert listing.text.count('id="pr-7"') == 1, code
+        assert f"Назад к {code}" in web.get(f"{card}?metric={code}").text
+
+    def report_key(result):
+        return result.observations["TCI"][0].observation.details["before_report_id"]
+
+    valid = web.get(f"{card}?metric=tci&report_id={report_key(first)}")
+    assert "80 %" in valid.text and "75 %" in valid.text
+    assert (
+        web.get(f"{card}?metric=tci&report_id={report_key(other)}").status_code == 404
+    )
+    assert (
+        web.get(f"{card}?metric=ru&actor={other.participants[0].actor_id}").status_code
+        == 404
+    )

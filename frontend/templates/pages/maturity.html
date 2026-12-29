@@ -19,7 +19,23 @@
   {% elif study %}
     <p class="result-lead">Учебные данные. В учебном примере доступны только агрегированные данные.</p>
   {% else %}
-    <p class="result-lead">12 показателей в четырёх группах. Выберите строку, чтобы проверить расчёт.</p>
+    <p class="result-lead" id="metric-intro">12 показателей в четырёх группах. Выберите строку, чтобы проверить расчёт.</p>
+  {% endif %}
+  {% if report %}
+    <details class="catalog-filter">
+      <summary>Поиск и фильтры · <span id="metric-found" aria-live="polite">Найдено 12</span></summary>
+      <form class="history-filters" id="filter-metrics">
+        <label>Метрика<input name="term" type="search" placeholder="Код или название"></label>
+        <label>Группа<select name="group"><option value="">Все группы</option>
+          {% for key, name, rows in groups %}<option value="{{ key }}">{{ key }} · {{ name }}</option>{% endfor %}
+        </select></label>
+        <label>Статус<select name="status"><option value="">Все статусы</option>
+          <option value="1">Допущено к MI</option><option value="0">Вне оценки</option>
+        </select></label>
+        <button type="reset" class="secondary">Сбросить</button>
+      </form>
+    </details>
+    <p id="metric-empty" hidden>По этим фильтрам нет метрик. Измените условия или сбросьте фильтры.</p>
   {% endif %}
   {% if report and not missing_count %}<p id="no-gaps" hidden>Все баллы доступны.</p>{% endif %}
   <div class="metrics{{ ' scored' if report }}">
@@ -42,9 +58,9 @@
             {% set r=report.rows[row.code] if report else none %}
             <tr class="metric-row" data-metric="{{ row.code }}">
               <th scope="row">
-                {% if report or row.code == 'FRT' %}
-                  {% set frt_url = url_for('score_details', run_id=result.run.id,code=row.code|lower) %}
-                  <a id="{{ row.code|lower }}" href="{{ frt_url }}" hx-get="{{ frt_url }}" hx-target="#metric-panel"
+                {% if report or row.code == 'FRT' or row.code in result.observations %}
+                  {% set metric_url = url_for('score_details', run_id=result.run.id,code=row.code|lower) %}
+                  <a id="{{ row.code|lower }}" href="{{ metric_url }}" hx-get="{{ metric_url }}" hx-target="#metric-panel"
                      hx-sync="this:drop" aria-haspopup="dialog" aria-controls="metric-panel"
                      aria-label="{{ row.code }} · {{ row.name }}. Открыть расчёт">{{ row.code }}</a>
                 {% else %}

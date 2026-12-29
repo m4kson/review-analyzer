@@ -74,9 +74,6 @@ meter::-moz-meter-bar { background: var(--action); }
 .scale-card a { font-size: 14px; }
 .audit-table { margin-top: 10px; font-size: 13px; }
 .panel-content { overflow-wrap: anywhere; }
-.scored .metric-row:has(a:hover,a:focus-visible) { background-color: var(--highlight); }
-.scored .metric-row a::after { content: ""; position: absolute; inset: 0; }
-.scored .metric-row a:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }
 @media (min-width:761px) {
   .scored thead th:first-child { width: 8%; }
   .scored thead th:nth-child(2) { width: 13%; }

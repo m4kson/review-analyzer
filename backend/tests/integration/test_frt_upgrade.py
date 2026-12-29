@@ -79,5 +79,5 @@ def test_read_legacy_frt(database, alembic, monkeypatch):
         assert "PR #7" in web.get(f"{url}/metrics/frt").text
         assert (
             "Первый учтённый отклик"
-            in web.get(f"{url}/snapshots/{snapshot_id}/prs/7").text
+            in web.get(f"{url}/snapshots/{snapshot_id}/prs/7?metric=frt").text
         )

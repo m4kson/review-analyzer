@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% set in_history=true %}
+{% block title %}История PR · Расчёт №{{ result.run.id }}{% endblock %}
+{% block content %}
+  {% include "partials/pr_table.html" %}
+  <p class="feedback" role="status"></p>
+  <dialog id="pr-panel" aria-labelledby="pr-title"></dialog>
+{% endblock %}

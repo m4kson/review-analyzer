@@ -4,12 +4,14 @@ from fastapi.staticfiles import StaticFiles
 
 from app.routes.calculations import router as calculations_router
 from app.routes.imports import router as imports_router
+from app.routes.pull_requests import router as history_router
 from app.views import FRONTEND_DIR, templates
 
 app = FastAPI(title="Review Analyzer")
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR / "static"), name="static")
 app.include_router(calculations_router)
 app.include_router(imports_router)
+app.include_router(history_router)
 
 
 @app.get("/health")

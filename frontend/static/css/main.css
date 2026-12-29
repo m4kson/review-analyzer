@@ -186,11 +186,11 @@ legend, label[for] { font-weight: 600; font-size: 14px; padding: 0; }
 }
 .result-foot { margin-top: 15px; color: var(--secondary); overflow-wrap: anywhere; }
 .summary span, .mobile-label { font-size: 13px; color: var(--secondary); }
-#frt::after { content: ""; position: absolute; inset: 0; }
-.metric-row:has(#frt) { background-color: var(--highlight); }
-.metric-row:has(#frt:hover, #frt:focus-visible), .observation:hover { background-color: #d7e8ff; }
-#frt:focus-visible { outline: none; }
-#frt:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }
+.metric-row a::after { content: ""; position: absolute; inset: 0; }
+.metric-row:has(a[aria-expanded="true"],a:focus) { background-color: var(--highlight); }
+.metric-row:has(a:hover, a:focus-visible), .observation:hover { background-color: #d7e8ff; }
+.metric-row a:focus-visible { outline: none; }
+.metric-row a:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }
 .mobile-label { display: none; }
 .observation { color: var(--text); font-weight: 500; border-radius: 9px; }
 .observation:hover { text-decoration: none; }

@@ -1,6 +1,7 @@
+{% set study=result.snapshot.origin=='educational' %}
+{% if report %}
 {% set r=report.rows[code] %}
 {% set rule=report.policy.metrics[code] %}
-{% set study=result.snapshot.origin=='educational' %}
 <div class="summary">
   <div><span>{{ 'Источник' if study else 'Факт' }}</span><strong>{{ 'Таблица 6' if study else row.value or '—' }}</strong></div>
   <div><span>Балл</span><strong>{{ r.score|num(5) }}</strong></div>
@@ -34,6 +35,10 @@
   <p>Вклад в B ≈ {{ r.weight }} × {{ r.score|num(6) }} ≈ {{ r.known|num(6) }}. Вес группы {{ report.groups[r.group].weight|pct }}.</p>
   <p>Эффективный вес равен исходному весу на этом уровне, делённому на полноту. При отсутствии опубликованной оценки её вклад и эффективный вес не показаны.</p>
 {% endif %}
+{% elif code!='FRT' %}
+  <p>Факт · {{ row.value or '—' }} · {{ row.status }}</p>
+  <p>Охват · {{ row.coverage }}</p>
+{% endif %}
 {% if code=='TCI' and not study %}
   {% include 'partials/tci.html' %}
 {% elif code!='FRT' and not study %}
@@ -41,12 +46,21 @@
   <p>{{ sources[code] }}</p>
   <p><code>{{ metric.calculation_details.formula }}</code></p>
   {% if code=='RB' %}<p>В видимой части очереди {{ metric.calculation_details.visible_backlog }} ожидают ответа. Классифицировано {{ metric.calculation_details.classified_prs }} из {{ metric.calculation_details.visible_prs }} PR.</p>{% endif %}
-  <ul>{% for item in result.observations[code] %}
+  <ul>{% for item in result.observations[code] if item.observation.pr_number in linked_numbers or not item.observation.pr_number %}
     {% set obs=item.observation %}
-    <li>{% if obs.pr_number %}PR #{{ obs.pr_number }}{% else %}{{ obs.observation_key }}{% endif %} · {{ obs.observed_value|string|replace('.',',') if obs.observed_value is not none else obs.reason_code|reason }}
-    {% if obs.details.pr_numbers %} · PR {{ obs.details.pr_numbers|join(', ') }}{% endif %}
-    {% if obs.details.before_sha %}<small> · {{ obs.details.before_sha }} → {{ obs.details.after_sha }}</small>{% endif %}
-    {% if obs.details.before_percent is defined %}<small> · {{ obs.details.after_percent|replace('.',',') }} % − {{ obs.details.before_percent|replace('.',',') }} %</small>{% endif %}
-    {% for e in item.events %}<small> · {{ actions.get(e.event.event_kind, 'Событие') }} #{{ e.event.id }}</small>{% endfor %}</li>
+    <li>
+    {% if obs.pr_number in linked_numbers %}
+      {% set pr_url = url_for('pr_details', run_id=result.run.id, snapshot_id=result.run.snapshot_id, pr_number=obs.pr_number).include_query_params(metric=code|lower) %}
+      <a id="pr-{{ obs.pr_number }}" href="{{ pr_url }}" {% if request.headers.get("HX-Request") == "true" %}hx-get="{{ pr_url }}" hx-target="#pr-panel" aria-haspopup="dialog"{% endif %}>PR #{{ obs.pr_number }}</a>
+    {% elif obs.actor_id %}
+      {{ result.reviewer_names.get(obs.actor_id, "Участник №" ~ obs.actor_id) }}
+      {% if obs.details.pr_numbers %}<a class="show-pr" id="actor-{{ obs.actor_id }}" href="{{ url_for('pr_history',run_id=result.run.id).include_query_params(metric='ru', actor=obs.actor_id) }}">PR участника</a>{% elif obs.observed_value==0 %} · нет связанных PR{% endif %}
+    {% elif obs.defect_id %}
+      Дефект №{{ obs.defect_id }}
+    {% endif %}
+      · {% if obs.observed_value is not none %}{{ obs.observed_value|string|replace('.',',') }}{{ ' с' if code in ('RCT','TTM') }} · {% endif %}{{ obs.reason_code|reason }}
+      {% if obs.details.pr_numbers %} · PR {{ obs.details.pr_numbers|join(', ') }}{% endif %}
+      {% if obs.details.before_sha %}<small> · {{ obs.details.before_sha }} → {{ obs.details.after_sha }}</small>{% endif %}
+    </li>
   {% else %}<li>Нет наблюдений</li>{% endfor %}</ul>
 {% endif %}

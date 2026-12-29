@@ -4,13 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{{ title }}{% endblock %} · Ревью</title>
-    <link rel="stylesheet" href="{{ url_for('static', path='css/main.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', path='css/maturity.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/main.css') }}?v=11.1">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/maturity.css') }}?v=11.1">
     <link rel="stylesheet" href="{{ url_for('static', path='css/import.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/history.css') }}?v=11.1">
     <script defer src="{{ url_for('static', path='js/import.js') }}"></script>
-    <script defer src="{{ url_for('static', path='js/maturity.js') }}"></script>
+    <script defer src="{{ url_for('static', path='js/maturity.js') }}?v=11.1"></script>
     <script defer src="{{ url_for('static', path='vendor/htmx.min.js') }}"></script>
-    <script defer src="{{ url_for('static', path='js/panels.js') }}"></script>
+    <script defer src="{{ url_for('static', path='js/panels.js') }}?v=11.1"></script>
   </head>
   <body>
     {% from "partials/icons.html" import icon %}
@@ -24,16 +25,20 @@
           {{ icon('sliders') }} Новый расчёт
         </a>
         {% if result is defined and result.maturity %}
-          <a data-nav="index" href="{{ url_for('calculation', run_id=result.run.id) }}#index" aria-current="page">{{ icon('trend') }} Индекс зрелости</a>
+          <a data-nav="index" href="{{ url_for('calculation', run_id=result.run.id) }}#index" {% if not in_history %}aria-current="page"{% endif %}>{{ icon('trend') }} Индекс зрелости</a>
         {% else %}
           <span aria-disabled="true">{{ icon('trend') }} Индекс зрелости</span>
         {% endif %}
         {% if result is defined %}
-          <a data-nav="metrics" href="{{ url_for('calculation', run_id=result.run.id) }}#metrics" {% if not result.maturity %}aria-current="page"{% endif %}>{{ icon('chart') }} Метрики</a>
+          <a data-nav="metrics" href="{{ url_for('calculation', run_id=result.run.id) }}#metrics" {% if not result.maturity and not in_history %}aria-current="page"{% endif %}>{{ icon('chart') }} Метрики</a>
         {% else %}
           <span aria-disabled="true">{{ icon('chart') }} Метрики</span>
         {% endif %}
-        <span aria-disabled="true">{{ icon('list') }} История PR</span>
+        {% if result is defined %}
+          <a href="{{ url_for('pr_history', run_id=result.run.id) }}" {% if in_history %}aria-current="page"{% endif %}>{{ icon('list') }} История PR</a>
+        {% else %}
+          <span aria-disabled="true">{{ icon('list') }} История PR</span>
+        {% endif %}
         <span aria-disabled="true">{{ icon('compare') }} Сравнение и отчёты</span>
       </nav>
       {% if result is defined %}

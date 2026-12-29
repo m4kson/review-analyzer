@@ -1,0 +1,100 @@
+/* Registry follows the dimensions and colours of the exported metrics table. */
+.history-scope, .history-filters, .pr-pages, .pr-durations > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  font-size: 14px;
+}
+.history-scope {
+  background: var(--highlight);
+  color: var(--focus);
+  padding: 14px 18px;
+  border-radius: 10px;
+}
+.history-scope a { margin-left: auto; }
+.scope-note { margin: 10px 0; font-size: 14px; }
+.history-filters {
+  margin: 16px 0;
+  align-items: end;
+  gap: 12px;
+}
+.history-filters label:not(.unanswered) {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--secondary);
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.history-filters label.pr-search { flex-basis: 200px; }
+.history-filters label:has([name=outcome]) { flex-basis: 185px; }
+.history-filters label:has([name=author]) { flex-basis: 115px; }
+.history-filters select, .history-filters input[type=search] {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.history-filters input[type=search] { cursor: text; }
+.history-filters .unanswered { display: flex; align-items: center; min-height: 40px; gap: 6px; cursor: pointer; }
+.pr-scroll { overflow-x: auto; border-radius: 0 0 var(--radius) var(--radius); }
+.pr-list {
+  width: 100%;
+  min-width: 900px;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 14px;
+  color: var(--secondary);
+  text-align: left;
+}
+.pr-list :is(th,td) { text-align: inherit; padding: 10px 13px; font-weight: 450; overflow-wrap: anywhere; }
+.pr-list thead th { height: 42px; font-size: 12px; font-weight: 550; }
+.pr-list tr > :first-child { width: 30%; padding-left: 18px; }
+.pr-list tr > :nth-child(2) { width: 12%; }
+.pr-list tr > :nth-child(3) { width: 17%; }
+.pr-list tr > :nth-child(4) { width: 16%; }
+.pr-list tr > :nth-last-child(-n+2) { text-align: right; }
+.pr-list tbody tr { position: relative; background: var(--surface); }
+.pr-list tbody tr + tr > * { border-top: 1px solid var(--line); }
+.pr-list tbody tr > * { height: 46px; }
+.pr-list a span { color: var(--text); font-weight: 500; }
+.pr-list a::after { content: ""; position: absolute; inset: 0; }
+.pr-list a:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }
+.pr-list tr:has(a:is(:hover,:focus-visible)) { background: var(--highlight); }
+.pr-list small { display: block; font-size: 12px; margin-top: 4px; }
+.pr-list .chip { width: fit-content; }
+.pr-pages { justify-content: flex-end; color: var(--secondary); margin-top: 20px; }
+.history-empty { margin: 24px 0; color: var(--secondary); }
+#history-results ~ #pr-panel::backdrop { background: #12294536; }
+.pr-durations { margin: 16px 0; font-size: 14px; background: var(--background); border-radius: 10px; }
+.pr-durations > div { padding: 10px 14px; justify-content: space-between; gap: 5px; }
+.pr-durations .selected { background: var(--highlight); color: var(--focus); }
+.pr-durations dd { font-weight: 600; }
+.pr-detail code { display: block; font-size: 12px; color: var(--secondary); margin: 6px 0; }
+.participant { display: inline-block; font-size: 14px; margin: 8px 14px 0 0; }
+.report-entry { padding: 12px 0; border-top: 1px solid var(--line); }
+.timeline li { scroll-margin-top: 86px; }
+.timeline li:not(.other)::before { background: var(--action); }
+.timeline li:not(.other) .note { color: var(--action); }
+.panel-content .show-pr.primary { margin-bottom: 16px; }
+@media (max-width: 660px) {
+  .history-scope a { margin-left: 0; }
+  .history-filters label.pr-search { flex-basis: 100%; }
+  .history-filters .unanswered { flex-basis: 100%; }
+  .history-filters .primary { flex-grow: 1; }
+  .history-filters :is(input[type=search],select) { font-size: 16px; }
+  .pr-detail { padding-inline: 16px; }
+}
+
+.catalog-filter { margin: -12px 0 8px; color: var(--secondary); font-size: 13px; }
+.catalog-filter summary { width: fit-content; color: var(--action); font-weight: 550; cursor: pointer; }
+.catalog-filter .history-filters { margin: 8px 0 16px; }
+#metric-empty { padding-block: 12px; }
+#metrics[hidden], .metric-row[hidden] { display: none; }

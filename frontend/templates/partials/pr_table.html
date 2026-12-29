@@ -1,0 +1,116 @@
+{% from "partials/icons.html" import icon %}
+{% set history_url=url_for('pr_history',run_id=result.run.id) %}
+{% set study=result.snapshot.origin=='educational' %}
+<section id="history-results">
+  <div class="result-title">
+    <h1>История PR</h1>
+    {% if code %}
+      <a class="back" data-metric-return="{{ code|lower }}" href="{{ url_for('calculation',run_id=result.run.id).include_query_params(panel=code|lower) }}#metrics">{{ icon('arrow') }} Назад к {{ code }}</a>
+    {% endif %}
+  </div>
+  {% if study %}
+    <p class="legacy">В учебном примере доступны только агрегированные данные.</p>
+  {% else %}
+    <div class="result-title result-lead">
+      <p>Срез {{ result.snapshot.cutoff_at|instant }} UTC · Найдено PR <b>{{ total }}</b></p>
+      <a href="{{ history_url.include_query_params(metric=code|lower,via=filters.via) if code else history_url }}">Сбросить фильтры</a>
+    </div>
+    {% if code %}
+      <div class="history-scope">
+        <b>{{ code }} · {{ catalog[code].name }}</b>
+        <span>{{ 'Знаменатель · вся когорта' if code in ('RR','CAR') and not filters.outcome else 'Связанные PR' }}</span>
+        <a href="{{ history_url }}">Показать все PR периода</a>
+      </div>
+      {% if code=='RB' %}
+        {% set queue=metric.calculation_details %}
+        <p class="scope-note">Охват очереди · {{ queue.classified_prs }} из {{ queue.visible_prs }} видимых PR. Ожидают ответа {{ queue.visible_backlog }}.
+          {% if metric.raw_reason %}<span class="missing">{{ metric.raw_reason|reason }}. Итог по ветке неизвестен.</span>{% endif %}</p>
+      {% elif metric.raw_reason %}<p class="scope-note missing">{{ metric.raw_reason|reason }}</p>{% endif %}
+    {% endif %}
+    <form class="history-filters" action="{{ history_url }}" method="get" role="search">
+      {% if filters.via %}<input type="hidden" name="via" value="{{ filters.via }}">{% endif %}
+      {% if code %}<input type="hidden" name="metric" value="{{ code|lower }}">{% endif %}
+      <label class="pr-search">Поиск по PR
+        <input type="search" name="q" value="{{ filters.q }}" placeholder="Номер или заголовок" maxlength="200">
+      </label>
+      <label>Автор
+        <select name="author">
+          <option value="0">Все авторы</option>
+          {% for id, name in authors if id %}<option value="{{ id }}" {% if id==filters.author %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Состояние
+        <select name="state">
+          <option value="">Все состояния</option>
+          {% for key, name in states.items() %}<option value="{{ key }}" {% if key==filters.state %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+      {% if code=='RU' %}
+        <label>Участник
+          <select name="actor">
+            <option value="0">Все участники</option>
+            {% for id, name in actors.items() %}<option value="{{ id }}" {% if id==filters.actor %}selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+        </label>
+      {% elif code and code!='DDR' %}
+        <label>Основания {{ code }}
+          <select name="outcome">
+            <option value="">{{ 'Весь знаменатель' if code in ('RR','CAR') else 'Все наблюдения' }}</option>
+            {% if code in ('RR','CAR','RB') %}
+              <option value="positive" {% if filters.outcome=='positive' %}selected{% endif %}>{{ 'В очереди' if code=='RB' else 'В числителе' }}</option>
+              <option value="negative" {% if filters.outcome=='negative' %}selected{% endif %}>{{ 'Вне очереди' if code=='RB' else 'Вне числителя' }}</option>
+            {% endif %}
+            <option value="included" {% if filters.outcome=='included' %}selected{% endif %}>Учтённые</option>
+            <option value="excluded" {% if filters.outcome=='excluded' %}selected{% endif %}>Исключения и пропуски</option>
+          </select>
+        </label>
+      {% endif %}
+      <label class="unanswered"><input type="checkbox" name="unanswered" value="true" {% if filters.unanswered %}checked{% endif %}>Без первого отклика</label>
+      <button class="primary">Применить</button>
+    </form>
+    {% if rows %}
+      <div class="pr-scroll" tabindex="0" role="region" aria-label="Реестр PR">
+        <table class="pr-list">
+          <thead><tr><th>Номер и заголовок</th><th>Автор</th><th>Состояние на срезе</th><th>Создан · UTC</th><th>FRT</th><th>Участники</th></tr></thead>
+          <tbody>
+            {% for item in rows %}
+              {% set pr_url=url_for('pr_details',run_id=result.run.id,snapshot_id=result.run.snapshot_id,pr_number=item.pr_number).include_query_params(origin="history", **filters.params()) %}
+              <tr>
+                <th scope="row">
+                  <a id="pr-{{ item.pr_number }}" href="{{ pr_url }}" hx-get="{{ pr_url }}" hx-target="#pr-panel" hx-sync="closest table:replace" aria-haspopup="dialog">#{{ item.pr_number }} <span>{{ item.title or 'Без заголовка' }}</span></a>
+                  {% if item.scope=='queue_history' %}<small class="chip">Создан до начала периода</small>{% endif %}
+                  {% if code %}
+                    <small class="{{ 'missing' if item.value is none }}">
+                      {{ code }} · {% if code=='TCI' and item.value is not none %}{{ item.value|tci_value }}
+                      {% elif code=='DDR' %}Связанных дефектов {{ item.value }}
+                      {% elif code in ('RR','CAR') and item.value is not none %}{{ 'В числителе' if item.value else 'Вне числителя' }} · {{ item.reason|reason }}
+                      {% else %}{{ item.reason|reason }}{% endif %}
+                    </small>
+                  {% endif %}
+                </th>
+                <td>{{ item.author or 'Неизвестен' }}</td>
+                <td>{{ states[item.state] }}{% if item.incomplete %}<small class="missing">Неполная история</small>{% endif %}</td>
+                <td>{{ item.pr_created_at|instant if item.pr_created_at else 'Неизвестно' }}</td>
+                <td>{% if item.frt is not none %}{{ item.frt|duration }}{% else %}—
+                  <small>{% if item.frt_reason=='no_response' %}{{ 'Нет события' if item.state in ('merged','closed') else 'Нет отклика' }}{% elif item.frt_reason in ('incomplete_history','uncertain_response') %}Отклик не подтверждён{% else %}{{ item.frt_reason|reason }}{% endif %}</small>{% endif %}</td>
+                <td>{% if item.participants is not none %}{{ item.participants }}{% else %}—<small>{{ item.ar_reason|reason if item.ar_reason else 'Нет наблюдения' }}</small>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <nav class="pr-pages" aria-label="Страницы истории">
+        {% if filters.page>1 %}<a rel="prev" href="{{ history_url.include_query_params(**filters.params(page=filters.page-1)) }}">← Назад</a>{% endif %}
+        <span>Страница {{ filters.page }} из {{ pages }}</span>
+        {% if filters.page<pages %}<a rel="next" href="{{ history_url.include_query_params(**filters.params(page=filters.page+1)) }}">Далее →</a>{% endif %}
+      </nav>
+    {% else %}
+      <div class="card history-empty">
+        {% if empty_actor %}У участника {{ actors[filters.actor] }} нет связанных PR.
+        {% elif not authors and not code %}За выбранный период в расчёте нет PR.
+        {% elif code and not authors and not filters.outcome %}Для {{ code }} нет связанных PR.
+        {% else %}По заданным фильтрам ничего не найдено. Измените условия или сбросьте фильтры.{% endif %}
+      </div>
+    {% endif %}
+  {% endif %}
+</section>

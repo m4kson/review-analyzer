@@ -25,6 +25,7 @@ from app.services.metrics.common import Context, Metric
 from app.services.metrics.frt import METHODOLOGY, Rules
 from app.services.metrics.maturity import aggregate, decimal
 from app.services.metrics.registry import CATALOG, calculate_all
+from app.services.pr_history import ru_actors
 from app.services.profiles import VERSION, edited, publish, validate
 from app.services.snapshots import SnapshotService
 
@@ -43,6 +44,7 @@ class PRResult:
     observation: MetricObservation
     events: list[LinkedEvent] = field(default_factory=list)
     title: str | None = None
+    scope: str = "cohort"
 
 
 @dataclass
@@ -63,6 +65,7 @@ class Calculation:
     observations: dict[str, list[StoredFinding]]
     participants: list[CalculationPRParticipant]
     maturity: dict | None = None
+    reviewer_names: dict[int, str] = field(default_factory=dict)
 
 
 def _store(
@@ -334,8 +337,12 @@ class CalculationService:
             run.finished_at = func.clock_timestamp()
             return run.id
 
-    def get(self, run_id: int) -> Calculation | None:
-        """Read both legacy FRT-only runs and the full catalog, without recomputation."""
+    def get(self, run_id: int, *, for_metric: str | None = None) -> Calculation | None:
+        """Load a run, optionally limiting evidence to the requested web panel.
+
+        The web view shares the FRT projection for PR numbers and titles.
+        Links and event bodies are read separately when opening a single PR.
+        """
         with self._sessions() as session:
             row = session.execute(
                 select(AnalysisRun, Snapshot, ProfileVersion)
@@ -357,50 +364,56 @@ class CalculationService:
                 return None
             observations = {code: [] for code in metrics}
             by_id = {}
+            query = select(MetricObservation).where(MetricObservation.run_id == run_id)
+            if for_metric is not None:
+                query = query.where(
+                    MetricObservation.metric_code.in_(("FRT", for_metric))
+                )
             for obs in session.scalars(
-                select(MetricObservation)
-                .where(MetricObservation.run_id == run_id)
-                .order_by(
+                query.order_by(
                     MetricObservation.pr_number, MetricObservation.observation_key
                 )
             ):
                 stored = StoredFinding(obs)
                 observations[obs.metric_code].append(stored)
                 by_id[obs.id] = stored
-            for link, event in session.execute(
-                select(ObservationEventLink, PREvent)
-                .join(PREvent)
-                .where(ObservationEventLink.run_id == run_id)
-                .order_by(
-                    PREvent.pr_number,
-                    PREvent.occurred_at.asc().nulls_last(),
-                    PREvent.id,
-                )
-            ):
-                by_id[link.observation_id].events.append(LinkedEvent(link, event))
-            participants = list(
-                session.scalars(
-                    select(CalculationPRParticipant)
-                    .where(CalculationPRParticipant.run_id == run_id)
+            participants = []
+            reviewer_names = ru_actors(session, run) if for_metric == "RU" else {}
+            if for_metric is None:
+                for link, event in session.execute(
+                    select(ObservationEventLink, PREvent)
+                    .join(PREvent)
+                    .where(ObservationEventLink.run_id == run_id)
                     .order_by(
-                        CalculationPRParticipant.pr_number,
-                        CalculationPRParticipant.actor_id,
+                        PREvent.pr_number,
+                        PREvent.occurred_at.asc().nulls_last(),
+                        PREvent.id,
+                    )
+                ):
+                    by_id[link.observation_id].events.append(LinkedEvent(link, event))
+                participants = list(
+                    session.scalars(
+                        select(CalculationPRParticipant)
+                        .where(CalculationPRParticipant.run_id == run_id)
+                        .order_by(
+                            CalculationPRParticipant.pr_number,
+                            CalculationPRParticipant.actor_id,
+                        )
                     )
                 )
-            )
 
             # Keep the FRT projection for the metric and PR panels.
             frt = {f.observation.pr_number: f for f in observations["FRT"]}
             prs = {}
-            for pr, title in session.execute(
-                select(CalculationPR, SnapshotPR.title)
+            for pr, title, scope in session.execute(
+                select(CalculationPR, SnapshotPR.title, SnapshotPR.scope)
                 .join(SnapshotPR)
                 .where(CalculationPR.run_id == run_id)
                 .order_by(CalculationPR.pr_number)
             ):
                 finding = frt[pr.pr_number]
                 prs[pr.pr_number] = PRResult(
-                    pr, finding.observation, finding.events, title
+                    pr, finding.observation, finding.events, title, scope
                 )
             return Calculation(
                 run,
@@ -414,4 +427,5 @@ class CalculationService:
                 session.scalar(
                     select(MaturityResult.report).where(MaturityResult.run_id == run_id)
                 ),
+                reviewer_names,
             )

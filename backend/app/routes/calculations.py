@@ -8,11 +8,11 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.connection import get_engine
-from app.services.calculations import CalculationService, PRResult
+from app.services.calculations import CalculationService
 from app.services.metrics.registry import CATALOG
 from app.services.profiles import InvalidProfile
 from app.services.snapshots import SnapshotService
-from app.views import metric_groups, tci_context, templates, timeline
+from app.views import metric_groups, tci_context, templates
 
 router = APIRouter(
     prefix="/calculations", include_in_schema=False, default_response_class=HTMLResponse
@@ -134,7 +134,7 @@ def launch_calculation(
 @router.get("/{run_id:int}")
 def calculation(request: Request, engine: Database, run_id: int) -> HTMLResponse:
     try:
-        result = CalculationService(engine).get(run_id)
+        result = CalculationService(engine).get(run_id, for_metric="FRT")
         source_issues = []
         if result and result.snapshot.origin == "github":
             from sqlalchemy.orm import Session
@@ -181,7 +181,7 @@ def panel(request: Request, name: str, **context) -> HTMLResponse:
 @router.get("/{run_id:int}/metrics/frt")
 def frt_details(request: Request, engine: Database, run_id: int) -> HTMLResponse:
     try:
-        result = CalculationService(engine).get(run_id)
+        result = CalculationService(engine).get(run_id, for_metric="FRT")
     except SQLAlchemyError:
         return error(request, DB_ERROR, 503)
     if result is None:
@@ -196,9 +196,28 @@ def detail(request, result, code):
         for row in rows
         if row.code == code
     )
+    # For defect and actor observations, only the saved PR references are relevant.
+    numbers = {
+        n
+        for item in result.observations[code]
+        for n in (
+            [item.observation.pr_number]
+            if item.observation.pr_number is not None
+            else item.observation.details.get("pr_numbers", [])
+        )
+        if n in result.prs
+        and (
+            code == "RB"
+            or (
+                result.prs[n].scope == "cohort"
+                and result.prs[n].selection.cohort_status != "outside_period"
+            )
+        )
+    }
     return panel(
         request,
         "metric_details",
+        linked_numbers=numbers,
         result=result,
         report=result.maturity,
         row=row,
@@ -214,58 +233,9 @@ def score_details(
     request: Request, engine: Database, run_id: int, code: str
 ) -> HTMLResponse:
     try:
-        result = CalculationService(engine).get(run_id)
+        result = CalculationService(engine).get(run_id, for_metric=code.upper())
     except SQLAlchemyError:
         return error(request, DB_ERROR, 503)
-    if not result or not result.maturity or code.upper() not in result.metrics:
+    if not result or code.upper() not in result.metrics:
         return error(request, "Нет такой метрики в расчёте.")
     return detail(request, result, code.upper())
-
-
-@router.get("/{run_id:int}/snapshots/{snapshot_id:int}/prs/{pr_number:int}")
-def pr_details(
-    request: Request,
-    engine: Database,
-    run_id: int,
-    snapshot_id: int,
-    pr_number: int,
-    metric: str = "frt",
-) -> HTMLResponse:
-    missing = "Этот PR не относится к выбранному расчёту и снимку."
-    try:
-        result = CalculationService(engine).get(run_id)
-        if (
-            result is None
-            or result.run.snapshot_id != snapshot_id
-            or pr_number not in result.prs
-        ):
-            return error(request, missing)
-        history = SnapshotService(engine).get(result.run.snapshot_id)
-    except SQLAlchemyError:
-        return error(request, DB_ERROR, 503)
-    if history is None or pr_number not in history.prs:
-        return error(request, missing)
-    pr = result.prs[pr_number]
-    if metric == "tci":
-        item = next(
-            (
-                x
-                for x in result.observations.get("TCI", [])
-                if x.observation.pr_number == pr_number
-            ),
-            None,
-        )
-        if not item:
-            return error(request, missing)
-        pr = PRResult(pr.selection, item.observation, item.events, pr.title)
-    elif metric != "frt":
-        return error(request, missing)
-    return panel(
-        request,
-        "pr_details",
-        result=result,
-        pr=pr,
-        origin_metric=metric,
-        card=history.prs[pr_number].card,
-        events=timeline(history, pr),
-    )

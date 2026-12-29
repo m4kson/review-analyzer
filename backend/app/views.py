@@ -9,15 +9,40 @@ from pathlib import Path
 from fastapi.templating import Jinja2Templates
 
 from app.db.models import MetricResult
-from app.services.calculations import PRResult
 from app.services.metrics.registry import CATALOG, GROUP_NAMES
 from app.services.profiles import FIELDS, GROUPS, KINDS, UNITS, number
-from app.services.snapshots import SnapshotHistory
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 templates = Jinja2Templates(directory=FRONTEND_DIR / "templates")
 
 REASONS = {
+    "verified_pair": "Сопоставимая пара отчётов",
+    "first_response": "Первый учтённый отклик",
+    "merged": "Слияние подтверждено",
+    "last_approval": "Последнее действующее одобрение",
+    "reviewed_new_revision": "После запроса доработки проверена другая версия",
+    "no_revision_change": "Повторная проверка другой версии не обнаружена",
+    "no_change_request": "Не было запроса доработки",
+    "no_approval": "Нет одобрения",
+    "changes_requested": "Запрошены доработки",
+    "approved": "Одобрено без запроса доработки",
+    "review": "Выявлено на ревью",
+    "production": "Выявлено в эксплуатации",
+    "observed_production": "Известен период наблюдения в эксплуатации",
+    "distinct_participants": "Уникальные участники",
+    "distinct_prs": "Участие в ревью",
+    "not_open_or_draft": "Завершён или остаётся черновиком",
+    "other_branch": "Другая ветка",
+    "awaiting_response": "В очереди на дату среза",
+    "already_answered": "Есть отклик",
+    "line_coverage": "Просмотр строк подтверждён",
+    "empty_diff": "Нет изменённых строк",
+    "repeat_view": "Повторный просмотр строки",
+    "repeat_participant": "Участник уже учтён",
+    "approval_dismissed": "Одобрение отменено",
+    "earlier_approval": "Есть более позднее одобрение",
+    "not_approval": "Ревью без одобрения",
+    "not_in_run": "Нет наблюдения в этом расчёте",
     "no_response": "Нет подходящего отклика при полной истории",
     "incomplete_history": "История неполная. Возможен более ранний отклик",
     "unknown_lifecycle_end": "Неизвестно время закрытия PR",
@@ -286,69 +311,112 @@ class TimelineEntry:
     note: str | None
     role: str | None
     event_id: int | None
+    sha: str | None = None
 
 
-def timeline(history: SnapshotHistory, pr: PRResult) -> list[TimelineEntry]:
-    """Annotate the snapshot chronology only with links from this observation."""
-    source = history.prs[pr.selection.pr_number]
-    links = {e.link.event_id: e.link for e in pr.events}
+ROLE_NOTES = {
+    "start": "Начало интервала",
+    "first_response": "Первый учтённый отклик",
+    "last_approval": "Последнее действующее одобрение",
+    "merge": "Слияние · конец интервала",
+    "changes_requested": "Запрос доработки",
+    "later_review": "Последующее ревью другой версии кода",
+    "participant_action": "Первое учтённое действие участника",
+    "review": "Формальное ревью",
+    "viewed_line": "Просмотр изменённой строки",
+}
+REVIEW_TITLES = {
+    "changes_requested": "Запрос доработки",
+    "approved": "Одобрение",
+    "commented": "Ревью с комментарием",
+    "dismissed": "Отменённое ревью",
+    "pending": "Неопубликованное ревью",
+}
+
+
+def timeline(
+    *, result, card, code, observations, events, actors, links, actor, **_
+) -> list[TimelineEntry]:
+    """Only mark decisions recorded for the requested observation and PR."""
     rows = []
-
-    def actor_name(actor_id: int | None) -> str:
-        actor = history.actors.get(actor_id)
-        if actor is None:
-            return "Участник неизвестен"
-        return actor.login or actor.display_name or actor.external_key
-
-    start = pr.observation.details.get("start_at")
-    if start and not any(link.role == "start" for link in links.values()):
+    unknown = "Участник неизвестен"
+    obs = observations.get(code)
+    if card.pr_created_at and not any(
+        e.event_kind == "created" and e.occurred_at == card.pr_created_at
+        for e in events
+    ):
+        used = code in ("FRT", "RCT") and obs and obs.details.get("start_at")
         rows.append(
             TimelineEntry(
-                datetime.fromisoformat(start),
+                card.pr_created_at,
                 "Создан PR",
-                actor_name(source.card.author_id),
+                actors.get(card.author_id, unknown),
                 None,
-                "Начало интервала по карточке PR",
-                "start",
+                "Начало интервала по карточке PR" if used else "По карточке PR",
+                "start" if used else None,
                 None,
             )
         )
-    for event in source.events:
+    if (
+        code in ("RCT", "TTM")
+        and obs
+        and obs.observed_value is not None
+        and not any(e.event_kind == "merged" for e in events)
+    ):
+        rows.append(
+            TimelineEntry(
+                datetime.fromisoformat(obs.details["merged_at"]),
+                "PR влит",
+                unknown,
+                None,
+                "Конец интервала по карточке PR",
+                "merge",
+                None,
+            )
+        )
+    for event in events:
         link = links.get(event.id)
         role, note = None, None
-        if link:
-            role = link.role
-            if role == "start":
-                note = "Начало интервала"
-            elif role == "first_response":
-                note = "Первый учтённый отклик"
-            elif role == "merge":
-                note = "Интеграция PR · основание TCI"
+        if event.occurred_at and event.occurred_at > result.snapshot.cutoff_at:
+            note = "После среза · не учитывается"
+        elif link:
+            if link.disposition == "used" and (not actor or event.actor_id == actor):
+                role = link.role
+                note = ROLE_NOTES.get(role, "Учтено")
+                if code == "TCI" and role == "merge":
+                    note = "Интеграция PR · основание TCI"
+                elif code == "RB" and role == "first_response":
+                    note = "Получен ответ · PR вне очереди"
             elif link.reason_code:
                 note = reason(link.reason_code)
-        elif event.occurred_at and event.occurred_at > history.snapshot.cutoff_at:
-            note = "После среза"
+            elif actor and event.actor_id != actor:
+                note = "Действие другого участника"
+            else:
+                note = "Контекст · " + reason(obs.reason_code)
+        elif code:
+            note = f"Не входит в основания {code}"
         title = ACTIONS.get(event.event_kind, "Другое событие")
+        if event.event_kind == "review_submitted":
+            title = REVIEW_TITLES.get(event.review_state, title)
         if (
             event.event_kind in ("issue_comment", "review_comment")
             and event.actor_id is not None
-            and event.actor_id == source.card.author_id
+            and event.actor_id == card.author_id
         ):
-            title = "Комментарий автора"
+            title = "Комментарий автора · " + title.lower()
         rows.append(
             TimelineEntry(
                 event.occurred_at,
                 title,
-                actor_name(event.actor_id),
+                actors.get(event.actor_id, unknown),
                 event.body,
                 note,
                 role,
                 event.id,
+                event.commit_sha or event.head_sha_after or event.head_sha_before,
             )
         )
-    # Keep SnapshotService's tie order when inserting the card-based start.
-    if rows and rows[0].event_id is None:
-        rows.sort(key=lambda row: (row.at is None, row.at))
+    rows.sort(key=lambda row: (row.at is None, row.at))
     return rows
 
 

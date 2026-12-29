@@ -69,6 +69,30 @@ if (editor) {
 const indexView = document.querySelector("#index");
 if (indexView) {
   const metrics = document.querySelector("#metrics");
+  const filters = document.querySelector("#filter-metrics");
+  const intro = document.querySelector("#metric-intro");
+  const originalIntro = intro?.textContent;
+  function filterRows() {
+    const {term, group, status} = filters.elements;
+    const missing = location.hash === "#missing";
+    const text = term.value.trim().toLocaleLowerCase("ru");
+    let count = 0;
+    for (const row of metrics.querySelectorAll(".metric-row")) {
+      const admitted = row.querySelector("[data-admitted]").dataset.admitted;
+      const name = row.querySelector(".metric-name").firstChild.textContent;
+      row.hidden = (missing && admitted === "1") ||
+        (group.value && row.parentElement.dataset.group !== group.value) ||
+        (status.value && admitted !== status.value) ||
+        !(row.dataset.metric + " " + name).toLocaleLowerCase("ru").includes(text);
+      if (!row.hidden) count++;
+    }
+    document.querySelector("#metric-found").textContent = "Найдено " + count;
+    document.querySelector("#metric-empty").hidden = count > 0 || (missing && !!document.querySelector("#no-gaps"));
+  }
+  filters.addEventListener("input", filterRows);
+  // Read defaults only after the browser has finished its native reset.
+  filters.addEventListener("reset", () => requestAnimationFrame(filterRows));
+  filters.addEventListener("submit", event => event.preventDefault());
   function navigate() {
     const missing = location.hash === "#missing";
     const showTable = missing || location.hash === "#metrics" ||
@@ -76,9 +100,10 @@ if (indexView) {
     indexView.hidden = Boolean(showTable);
     metrics.hidden = !showTable;
     metrics.querySelector("h1").textContent = missing ? "Недоступные метрики" : "Метрики";
-    for (const row of metrics.querySelectorAll(".metric-row")) {
-      row.hidden = missing && row.querySelector("[data-admitted]").dataset.admitted === "1";
-    }
+    if (intro) intro.textContent = missing
+      ? "Показатели вне оценки. Выберите строку, чтобы проверить причины пропуска."
+      : originalIntro;
+    filterRows();
     const gaps = metrics.querySelector(".gap-weights");
     if (gaps) gaps.hidden = !missing;
     const empty = document.querySelector("#no-gaps");

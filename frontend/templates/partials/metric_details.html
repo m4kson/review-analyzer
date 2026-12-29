@@ -8,7 +8,14 @@
 </header>
 <div class="panel-content">
   <h2 id="metric-title">{{ code }} · {{ row.name }}</h2>
-  {% if report %}{% include 'partials/score.html' %}{% endif %}
+  {% if result.snapshot.origin!='educational' %}
+    {% if linked_numbers %}
+      <a class="primary show-pr" id="show-pr" href="{{ url_for('pr_history', run_id=result.run.id).include_query_params(metric=code|lower) }}">Показать PR {{ icon('arrow') }}</a>
+    {% else %}
+      <p class="missing">Нет связанных PR. {{ row.status }}</p>
+    {% endif %}
+  {% endif %}
+  {% include 'partials/score.html' %}
   {% if code=='FRT' and result.snapshot.origin!='educational' %}
   {% if not report %}
   <div class="summary">
@@ -25,8 +32,8 @@
   {% endif %}
   <h3>Наблюдения по PR</h3>
   <div class="observations">
-    {% for number, item in result.prs.items() %}
-      {% set pr_url = url_for('pr_details', run_id=result.run.id, snapshot_id=result.run.snapshot_id, pr_number=number) %}
+    {% for number, item in result.prs.items() if number in linked_numbers %}
+      {% set pr_url = url_for('pr_details', run_id=result.run.id, snapshot_id=result.run.snapshot_id, pr_number=number).include_query_params(metric="frt") %}
       <a class="observation" id="pr-{{ number }}" href="{{ pr_url }}"
          {% if request.headers.get("HX-Request") == "true" %}
            hx-get="{{ pr_url }}" hx-target="#pr-panel" hx-sync="closest .observations:replace"

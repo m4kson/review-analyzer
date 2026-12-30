@@ -6,10 +6,12 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.db.connection import get_engine
 from app.services.calculations import CalculationService
 from app.services.metrics.registry import CATALOG
+from app.services.pr_history import header
 from app.services.profiles import InvalidProfile
 from app.services.snapshots import SnapshotService
 from app.views import metric_groups, tci_context, templates
@@ -36,6 +38,28 @@ def new_calculation(request: Request, engine: Database) -> HTMLResponse:
         for key in ("snapshot_id", "profile_version_id")
         if key in request.query_params
     }
+    origin = request.query_params.get("compare_a", "")
+    if origin:
+        try:
+            with Session(engine) as session:
+                a = header(session, int(origin)) if valid_id(origin) else None
+        except SQLAlchemyError:
+            return error(request, DB_ERROR, 503)
+        if not a or a.snapshot.origin == "educational":
+            return error(
+                request, "Для выбора периода нужен доступный расчёт по снимку PR."
+            )
+        fields.update(
+            compare_a=str(a.run.id),
+            repository=a.snapshot.repository_full_name,
+            branch=a.snapshot.target_branch,
+        )
+        fields.setdefault("profile_version_id", str(a.profile.id))
+        if (
+            request.query_params.get("source") != "github"
+            and "snapshot_id" not in fields
+        ):
+            fields["prefer_other"] = str(a.snapshot.id)
     if request.query_params.get("source") == "github":
         from app.routes.imports import form_page
 
@@ -50,6 +74,18 @@ def setup(request, engine, fields, errors, **context):
             for s in SnapshotService(engine).list_ready()
             if s.snapshot.origin in ("github", "fixture")
         ]
+        if fields.get("prefer_other"):
+            other = next(
+                (
+                    s.snapshot
+                    for s in snapshots
+                    if str(s.snapshot.id) != fields["prefer_other"]
+                    and s.snapshot.repository_full_name == fields["repository"]
+                    and s.snapshot.target_branch == fields["branch"]
+                ),
+                None,
+            )
+            fields["snapshot_id"] = str(other.id) if other else ""
         profiles = CalculationService(engine).list_frt_profiles()
     except SQLAlchemyError:
         return error(request, DB_ERROR, 503)
@@ -93,9 +129,14 @@ def launch_calculation(
     snapshot_id: Annotated[str, Form()] = "",
     profile_version_id: Annotated[str, Form()] = "",
 ) -> Response:
+    origin = fields.get("compare_a", "")
     if not valid_id(snapshot_id) or not valid_id(profile_version_id):
         return error(request, "Выберите готовый снимок и версию профиля.", 400)
     try:
+        if origin:
+            with Session(engine) as session:
+                if not valid_id(origin) or not header(session, int(origin)):
+                    return error(request, "Исходный расчёт недоступен.")
         service = CalculationService(engine)
         args = int(snapshot_id), int(profile_version_id)
         if fields.get("edit_profile", profile_version_id) != profile_version_id:
@@ -103,7 +144,11 @@ def launch_calculation(
             return setup(
                 request,
                 engine,
-                {"snapshot_id": snapshot_id, "profile_version_id": profile_version_id},
+                {
+                    "snapshot_id": snapshot_id,
+                    "profile_version_id": profile_version_id,
+                    "compare_a": origin,
+                },
                 {},
             )
         if "edit_profile" in fields or any(
@@ -126,6 +171,8 @@ def launch_calculation(
             "Не удалось сохранить расчёт. Проверьте подключение к базе данных и повторите попытку.",
             503,
         )
+    if origin:
+        return RedirectResponse(f"/calculations/{int(origin)}/compare?b={run_id}", 303)
     return RedirectResponse(
         request.url_for("calculation", run_id=run_id).path, status_code=303
     )

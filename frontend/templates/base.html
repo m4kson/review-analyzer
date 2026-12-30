@@ -8,8 +8,9 @@
     <link rel="stylesheet" href="{{ url_for('static', path='css/maturity.css') }}?v=11.1">
     <link rel="stylesheet" href="{{ url_for('static', path='css/import.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/history.css') }}?v=11.1">
+    {% block styles %}{% endblock %}
     <script defer src="{{ url_for('static', path='js/import.js') }}"></script>
-    <script defer src="{{ url_for('static', path='js/maturity.js') }}?v=11.1"></script>
+    <script defer src="{{ url_for('static', path='js/maturity.js') }}?v=12"></script>
     <script defer src="{{ url_for('static', path='vendor/htmx.min.js') }}"></script>
     <script defer src="{{ url_for('static', path='js/panels.js') }}?v=11.1"></script>
   </head>
@@ -25,12 +26,12 @@
           {{ icon('sliders') }} Новый расчёт
         </a>
         {% if result is defined and result.maturity %}
-          <a data-nav="index" href="{{ url_for('calculation', run_id=result.run.id) }}#index" {% if not in_history %}aria-current="page"{% endif %}>{{ icon('trend') }} Индекс зрелости</a>
+          <a data-nav="index" href="{{ url_for('calculation', run_id=result.run.id) }}#index" {% if not in_history and not in_comparison %}aria-current="page"{% endif %}>{{ icon('trend') }} Индекс зрелости</a>
         {% else %}
           <span aria-disabled="true">{{ icon('trend') }} Индекс зрелости</span>
         {% endif %}
         {% if result is defined %}
-          <a data-nav="metrics" href="{{ url_for('calculation', run_id=result.run.id) }}#metrics" {% if not result.maturity and not in_history %}aria-current="page"{% endif %}>{{ icon('chart') }} Метрики</a>
+          <a data-nav="metrics" href="{{ url_for('calculation', run_id=result.run.id) }}#metrics" {% if not result.maturity and not in_history and not in_comparison %}aria-current="page"{% endif %}>{{ icon('chart') }} Метрики</a>
         {% else %}
           <span aria-disabled="true">{{ icon('chart') }} Метрики</span>
         {% endif %}
@@ -39,7 +40,11 @@
         {% else %}
           <span aria-disabled="true">{{ icon('list') }} История PR</span>
         {% endif %}
-        <span aria-disabled="true">{{ icon('compare') }} Сравнение и отчёты</span>
+        {% if result is defined %}
+          <a href="{{ url_for('comparison',run_id=result.run.id) }}" {% if in_comparison %}aria-current="page"{% endif %}>{{ icon('compare') }} Сравнение и отчёты</a>
+        {% else %}
+          <span aria-disabled="true">{{ icon('compare') }} Сравнение и отчёты</span>
+        {% endif %}
       </nav>
       {% if result is defined %}
         <div class="run-info">

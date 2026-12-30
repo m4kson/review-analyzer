@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Сравнение и отчёты · №{{ result.run.id }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static',path='css/comparison.css') }}">{% endblock %}
+{% block content %}
+<div class="comparison">
+  <header class="compare-title">
+    <h1>Сравнение и отчёты</h1>
+    <a class="secondary" href="{{ url_for('calculation',run_id=result.run.id) }}#{{ 'index' if result.maturity else 'metrics' }}">← К расчёту A</a>
+  </header>
+  <p class="lead">Выгрузите сохранённый результат или сопоставьте два периода.</p>
+  {% if problem %}<p role="alert" class="compare-note warning">{{ problem }}</p>{% endif %}
+  <div class="compare-cards">
+    {% include 'partials/selection_cards.html' %}
+    {% if not cmp %}
+    <section class="card choose-b">
+      <h2><span class="letter">B</span> Второй расчёт</h2>
+      <p>Выберите сохранённый результат, чтобы проверить сопоставимость и изменения.</p>
+      {{ picker() }}
+    </section>
+    {% endif %}
+  </div>
+  {% if cmp %}<details class="card replace-b"><summary>Заменить B</summary>{{ picker() }}</details>{% endif %}
+  <form class="card download" action="{{ url_for('download',run_id=result.run.id) }}" method="get">
+    {% if cmp %}<input type="hidden" name="b" value="{{ cmp.b.run.id }}">{% endif %}
+    <label>Состав отчёта
+      <select name="scope">
+        <option value="single">Текущий расчёт · A</option>
+        {% if cmp %}<option value="comparison" selected>Сравнение · A и B</option>{% endif %}
+      </select>
+    </label>
+    <button class="secondary" name="format" value="print" formtarget="_blank">Для печати</button>
+    <button class="primary" name="format" value="html">Скачать HTML</button>
+    <button class="secondary" name="format" value="csv">Скачать CSV</button>
+  </form>
+  {% if cmp %}{% include 'partials/dynamics.html' %}{% endif %}
+  {% include 'partials/report_audit.html' %}
+</div>
+{% endblock %}
+
+{% macro picker() %}
+  {% if options %}
+    <form class="choose-form" method="get" action="{{ url_for('comparison',run_id=result.run.id) }}">
+      <select aria-label="Расчёт B" name="b" required>
+        <option value="">Выберите расчёт B</option>
+        {% for opt in options if not cmp or opt.id!=cmp.b.run.id %}
+          <option value="{{ opt.id }}">№{{ opt.id }} · {{ opt.repository_full_name or opt.educational_source }}{% if opt.target_branch %} · {{ opt.target_branch }} · {{ opt.period_from }} — {{ opt.period_to }}{% endif %} · {{ opt.display_name }} v{{ opt.version_number }}</option>
+        {% endfor %}
+      </select>
+      <button class="primary">Сравнить</button>
+    </form>
+  {% else %}<p>Других завершённых расчётов пока нет.</p>{% endif %}
+  {% if not result.study %}<a href="{{ url_for('new_calculation') }}?compare_a={{ result.run.id }}{{ '&source=github' if result.snapshot.origin=='github' }}">Рассчитать другой период</a>{% endif %}
+  {% if cmp %}<a href="{{ url_for('comparison',run_id=result.run.id) }}">Оставить только A</a>{% endif %}
+{% endmacro %}

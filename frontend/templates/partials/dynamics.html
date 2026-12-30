@@ -1,0 +1,90 @@
+{% macro index_cell(i) %}
+  {% if i %}<strong>{{ i.value|num }}</strong><small>{{ status_names[i.status] }}</small><small>{{ i.k|pct }} · {{ i.count }}/{{ i.total|default(12) }}</small><small>[{{ i.low|num }}; {{ i.high|num }}]</small>{% else %}—{% endif %}
+{% endmacro %}
+{% macro fact_cell(s,code) %}
+  {% set f=s.facts[code] %}
+  {% if f.value is not none %}<strong>{{ show(f.value) }} {{ f.unit }}</strong>{% else %}—{% endif %}
+  {% if f.status!='Рассчитано' %}<small>{{ f.status }}</small>{% endif %}
+  {% if not s.saved.study %}<small>{{ f.coverage }}</small>{% endif %}
+  {% if s.saved.maturity %}<small>Балл {{ s.saved.maturity.rows[code].score|num }}</small>{% endif %}
+{% endmacro %}
+<section class="compare-note {{ 'warning' if cmp.blockers or cmp.index_limits or cmp.common|length<12 }}">
+  <h2>{{ 'Несопоставимые выборки' if cmp.blockers else 'Ограниченная сопоставимость' if cmp.index_limits or cmp.common|length<12 or cmp.warnings else 'Сопоставимые расчёты' }}</h2>
+  {% if cmp.blockers %}<p>{{ cmp.blockers|join('. ') }}. Выберите другой расчёт B или измените отбор.</p>{% endif %}
+  {% if cmp.warnings %}<p>{{ cmp.warnings|join('. ') }}.</p>{% endif %}
+  <p><b>Общий набор · {{ cmp.common|length }} из 12</b> — {{ cmp.common|join(', ') or 'Нет общих баллов' }}</p>
+  {% if cmp.common|length<12 %}
+    <details {% if offline %}open{% endif %}>
+      <summary>Исключены {{ changes|reject('in',cmp.common)|join(', ') }}</summary>
+      {% for code,d in changes.items() if not d.included %}<p><b>{{ code }}</b> · {{ d.exclusion or cmp.index_limits.MI }}</p>{% endfor %}
+    </details>
+  {% endif %}
+  {% if cmp.a.policy %}<p>{{ thresholds(cmp.a.policy) }}.</p>{% endif %}
+  {% if not offline and profiles %}
+    <details {% if cmp.a.profile.id!=cmp.b.profile.id %}open{% endif %}>
+      <summary>Пересчитать по общему профилю</summary>
+      <p>Создадим два новых расчёта по тем же снимкам. Прежние результаты сохранятся. Отбор PR останется прежним.</p>
+      <form class="choose-form" method="post" action="{{ url_for('recalculate',run_id=cmp.a.run.id) }}">
+        <input type="hidden" name="b" value="{{ cmp.b.run.id }}">
+        <select name="profile_version_id" aria-label="Общий профиль" required>
+          {% for item in profiles %}<option value="{{ item.id }}" {% if item.id==cmp.a.profile.id %}selected{% endif %}>{{ item.display_name }} · v{{ item.version_number }} (№{{ item.id }})</option>{% endfor %}
+        </select>
+        <button class="primary">Пересчитать оба снимка</button>
+      </form>
+    </details>
+  {% endif %}
+</section>
+<section>
+  <h2>Индексы и полнота</h2>
+  <p>Разность B − A учитывает только общий набор. Под оценкой указаны полнота по весу, число баллов и возможный диапазон.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Индекс</th><th>A · исходный</th><th>B · исходный</th><th>A · общий</th><th>B · общий</th><th>Δ общего</th></tr></thead>
+      <tbody>
+      {% for key,name in index_names.items() %}
+        <tr><th scope="row">{{ key }}<small>{{ name }}</small></th>
+          {% for title in ['Исходный','Общий'] %}
+            {% for s in sides %}
+              {% set r=s.reports.get(title) %}
+              <td>{{ index_cell((r.model if key=='MI' else r.groups[key]) if r else none) }}
+              {% if title=='Общий' and key in cmp.shifts and cmp.shifts[key][loop.index0] %}
+                <small class="shift">{{ show(cmp.shifts[key][loop.index0],3,true) }} к исходному</small>
+              {% endif %}</td>
+            {% endfor %}
+          {% endfor %}
+          <td class="delta">{{ show(cmp.deltas.get(key),3,true) }}{% if key in cmp.index_limits %}<small>{{ cmp.index_limits[key] }}</small>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if cmp.common|length<12 and cmp.shifts %}<p>Сдвиг к исходному индексу показывает, как меняется оценка того же периода, если оставить только общие баллы.</p>{% endif %}
+  <p>{{ cmp.direction }} Диапазоны отражают возможные значения при пропусках. {{ caution }}</p>
+</section>
+<section>
+  <h2>Динамика метрик</h2>
+  <p>Знак Δ показывает числовое изменение. Улучшение определяет рост балла по функции профиля. Вклады сопоставлены на общем наборе.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Метрика</th><th>A · охват</th><th>B · охват</th><th>Δ факта</th><th>Δ балла</th><th>Δ вклада<small>группа / MI</small></th><th class="text">Сопоставимость</th></tr></thead>
+      <tbody>
+      {% for code,d in changes.items() %}
+        <tr>
+          <th scope="row">{{ code }}<small>{{ catalog[code].name }}</small>{% if sides[0].facts[code].note==sides[1].facts[code].note %}<small>{{ sides[0].facts[code].note }}</small>{% endif %}</th>
+          {% for s in sides %}<td>{{ fact_cell(s,code) }}{% if sides[0].facts[code].note!=sides[1].facts[code].note %}<small>{{ s.facts[code].note }}</small>{% endif %}{% if not s.saved.study and s.facts[code].target %}<small>Цель {{ s.facts[code].target }}</small>{% endif %}</td>{% endfor %}
+          <td class="delta">{% if d.delta is not none %}{{ show(d.delta,3,true) }} {{ d.unit }}{% else %}—{% endif %}
+            {% if d.relative is not none %}<small>{{ show(d.relative,2,true) }} %</small>{% endif %}</td>
+          <td>{{ show(d.score,3,true) }}</td>
+          <td>{{ show(d.group,4,true) }} / {{ show(d.mi,4,true) }}<small>{{ d.contribution_status }}</small></td>
+          <td class="text"><b>{{ 'В общем наборе' if d.included else 'Исключена' }}</b>
+            <small>Факты · {{ d.fact_status }}</small>
+            <small>Баллы · {{ d.score_status }}</small>
+            {% if d.exclusion and d.exclusion!=d.score_status and d.delta is not none %}<small>{{ d.exclusion }}</small>{% endif %}
+            {% if d.notes %}<small>{{ d.notes }}</small>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

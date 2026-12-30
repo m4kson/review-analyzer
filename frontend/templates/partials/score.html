@@ -3,7 +3,7 @@
 {% set r=report.rows[code] %}
 {% set rule=report.policy.metrics[code] %}
 <div class="summary">
-  <div><span>{{ 'Источник' if study else 'Факт' }}</span><strong>{{ 'Таблица 6' if study else row.value or '—' }}</strong></div>
+  <div><span>{{ 'Источник' if study else 'Факт' }}</span><strong>{{ 'Готовый балл' if study else row.value or '—' }}</strong></div>
   <div><span>Балл</span><strong>{{ r.score|num(5) }}</strong></div>
 </div>
 {% if study %}

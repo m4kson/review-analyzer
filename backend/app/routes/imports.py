@@ -25,7 +25,7 @@ from app.services import import_steps as steps
 from app.services.imports import Imports, issues, owned
 from app.services.profiles import InvalidProfile
 from app.services.selection import Selection
-from app.views import METRIC_REASONS, templates
+from app.views import METRIC_REASONS, SOURCE_LABELS, templates
 
 router = APIRouter(prefix="/imports", include_in_schema=False)
 COOKIE = "review_owner"
@@ -70,23 +70,7 @@ MESSAGES = {
     "pr_mismatch": "Идентификаторы PR в списке и карточке различаются.",
     "http_error": "GitHub вернул ошибку при чтении источника.",
 }
-LABELS = {
-    "pr_listing": "Список PR",
-    "timeline": "Хронология",
-    "detail": "Карточка PR",
-    "reviews": "Ревью",
-    "review_comments": "Построчные комментарии",
-    "issue_comments": "Общие комментарии",
-    "commits": "Коммиты",
-    "assignments": "Назначения",
-    "queue_history": "Очередь",
-    "save_pr": "Сохранение PR",
-    "codecov": "Получение отчётов Codecov",
-    "publish": "Публикация снимка",
-    "calculate": "Расчёт метрик и MI",
-    "done": "Расчёт готов",
-}
-templates.env.globals.update(import_messages=MESSAGES, import_labels=LABELS)
+templates.env.globals.update(import_messages=MESSAGES, import_labels=SOURCE_LABELS)
 
 
 def owner_of(request):
@@ -167,8 +151,10 @@ def timing(fields):
     )
 
 
-def destination(public_id):
-    return RedirectResponse(f"/imports/{public_id}", 303, headers=NO_STORE)
+def destination(public_id, fields):
+    origin = fields.get("compare_a", "")
+    suffix = f"?compare_a={int(origin)}" if valid_id(origin) else ""
+    return RedirectResponse(f"/imports/{public_id}{suffix}", 303, headers=NO_STORE)
 
 
 @router.post("")
@@ -194,7 +180,7 @@ def launch_import(
             raise ValueError("Выберите способ подключения.")
         with jobs.sessions() as s:
             if owned(s, key, owner):
-                return destination(key)
+                return destination(key, fields)
             token = vault.credential(s, key, owner, mode, jobs.clock())
         if action == "profile":
             fields = {
@@ -203,6 +189,7 @@ def launch_import(
                 if k
                 in (
                     "draft_id",
+                    "compare_a",
                     "repository",
                     "branch",
                     "period_from",
@@ -261,7 +248,7 @@ def launch_import(
             codecov=fields.get("codecov") == "1",
             fields=fields if "edit_profile" in fields else None,
         )
-        return destination(key)
+        return destination(key, fields)
     except InvalidProfile as exc:
         return form_page(request, engine, fields, branches=branches, errors=exc.errors)
     except ValueError as exc:
@@ -390,7 +377,7 @@ def resume_import(
         return error(request, "Задание недоступно.")
     except SQLAlchemyError:
         return error(request, DB_ERROR, 503)
-    return destination(public_id)
+    return destination(public_id, fields)
 
 
 @router.get("/{public_id:uuid}")
@@ -404,8 +391,12 @@ def import_status(public_id: UUID, request: Request, engine: Database) -> Respon
             job = owned(s, public_id, owner_of(request), lock=True)
             if not job:
                 raise PermissionError
+            origin = request.query_params.get("compare_a", "")
+            compare_a = int(origin) if valid_id(origin) else None
             if job.status == "succeeded":
                 url = f"/calculations/{job.run_id}"
+                if compare_a:
+                    url = f"/calculations/{compare_a}/compare?b={job.run_id}"
                 if partial:
                     return Response(headers={**NO_STORE, "HX-Redirect": url})
                 return RedirectResponse(url, 303, headers=NO_STORE)
@@ -413,6 +404,7 @@ def import_status(public_id: UUID, request: Request, engine: Database) -> Respon
             operation = steps.operation(s, job)
             context = {
                 "job": job,
+                "compare_a": compare_a,
                 "snap": snap,
                 "op": operation,
                 "coverage": s.get(SnapshotSource, (job.snapshot_id, "codecov"))

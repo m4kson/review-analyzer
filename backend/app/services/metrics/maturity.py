@@ -36,6 +36,19 @@ def assessment(k, b, count, minimum, required):
 
 def aggregate(config, metrics, supplied=None):
     validate(config)
+    return _aggregate(config, metrics, supplied)
+
+
+def common_scores(report: dict, codes: list[str]):
+    """Reapply the thresholds frozen at publication, without parsing form input."""
+    scores = {
+        code: F(row["score"]) if code in codes and row["admitted"] else None
+        for code, row in report["rows"].items()
+    }
+    return _aggregate(report["policy"], {}, scores)
+
+
+def _aggregate(config, metrics, supplied):
     thresholds = config["thresholds"]
     if supplied is not None and set(supplied) != set(config["metrics"]):
         raise ValueError("Incomplete educational input")
@@ -49,7 +62,10 @@ def aggregate(config, metrics, supplied=None):
             rule = config["metrics"][code]
             a = number(rule["weight"])
             if supplied is not None:
-                score = number(supplied[code]) if supplied[code] is not None else None
+                # Saved scores may have larger denominators than profile form inputs.
+                score = supplied[code]
+                if score is not None and not isinstance(score, F):
+                    score = number(score)
                 if score is not None and not 0 <= score <= 1:
                     raise ValueError("Invalid supplied score")
                 reason = "supplied" if score is not None else "withheld"

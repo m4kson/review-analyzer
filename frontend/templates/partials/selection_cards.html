@@ -1,0 +1,33 @@
+{% for s in sides %}
+{% set side=s.saved %}
+{% set snap=side.snapshot %}
+<article class="card run-card">
+  <header>
+    <h2><span class="letter">{{ s.label }}</span>
+      {% if offline %}Расчёт №{{ side.run.id }}{% else %}<a href="{{ url_for('calculation',run_id=side.run.id) }}">Расчёт №{{ side.run.id }}</a>{% endif %}
+    </h2>
+    <small>Снимок №{{ snap.id }}</small>
+  </header>
+  {% if side.study %}
+    <strong>{{ snap.educational_source }}</strong>
+    <p>{{ side.profile.origin_details }}. Данные без отдельных PR.</p>
+  {% else %}
+    <strong>{{ snap.repository_full_name }} <span class="chip">{{ snap.target_branch }}</span></strong>
+    <dl>
+      <dt>Период создания</dt><dd>{{ snap.period_from.strftime('%d.%m.%Y') }} — {{ snap.period_to.strftime('%d.%m.%Y') }} · {{ side.count }} PR</dd>
+      <dt>Срез, UTC</dt><dd>{{ snap.cutoff_at|instant }}</dd>
+      <dt>Горизонт</dt><dd>{{ s.context['Горизонт'] }}</dd>
+      <dt>Отбор</dt><dd>{{ s.context['Отбор'] }} · {{ s.context['Основание отбора'] }}</dd>
+    </dl>
+  {% endif %}
+  <p>{{ side.profile.display_name }} · v{{ side.profile.version_number }} (№{{ side.profile.id }})</p>
+  {% if side.maturity %}
+    {% set m=side.maturity.model %}
+    <div class="index-summary"><b>MI {{ m.value|num(2) }}</b><div>{{ status_names[m.status] }}<small>Полнота {{ m.k|pct }} · {{ m.count }} из 12 · [{{ m.low|num }}; {{ m.high|num }}]</small></div></div>
+    {% if side.maturity.source_run_id %}
+      {% if not offline %}<a href="{{ url_for('calculation',run_id=side.maturity.source_run_id) }}">Исходный расчёт №{{ side.maturity.source_run_id }}</a>
+      {% else %}Исходный расчёт №{{ side.maturity.source_run_id }}{% endif %}
+    {% endif %}
+  {% else %}<p>В этом расчёте сохранены только исходные значения без MI.</p>{% endif %}
+</article>
+{% endfor %}

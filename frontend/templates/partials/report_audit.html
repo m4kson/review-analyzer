@@ -1,0 +1,72 @@
+{% for s in sides %}
+<section class="audit">
+  <h2>Основания {{ s.label }} · расчёт №{{ s.saved.run.id }}</h2>
+  <details class="card" {% if offline %}open{% endif %}>
+    <summary>Параметры, версии и полнота источников</summary>
+    <dl>{% for k,v in s.context.items() if v is not none and v!='' %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+    <p>{{ thresholds(s.saved.policy) }}</p>
+  </details>
+  <details class="card" {% if offline or not cmp %}open{% endif %}>
+    <summary>Факты, цели и нормализация</summary>
+    <p>Балл ограничен шкалой [0, 1]. Длительности в таблице приведены в часах, в подстановках исходный факт задан в секундах.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Метрика</th><th>Факт и охват</th><th>Цель</th><th>Балл</th><th class="text">Правило и подстановка</th></tr></thead>
+        <tbody>
+        {% for code,f in s.facts.items() %}
+          <tr>
+            <th scope="row">{% if not offline and f.metric %}<a href="{{ url_for('score_details',run_id=s.saved.run.id,code=code|lower) }}">{{ code }}</a>{% else %}{{ code }}{% endif %}
+              <small>{{ catalog[code].name }}</small><small>{{ f.note }}</small>
+            </th>
+            <td>{{ show(f.value) }}{% if f.value is not none %} {{ f.unit }}{% endif %}<small>{{ f.coverage }}</small><small>{{ f.status }}</small></td>
+            <td>{{ f.target or '—' }}<small>{{ f.bounds|replace('.',',') }}</small></td>
+            <td>{{ s.saved.maturity.rows[code].score|num(5) if s.saved.maturity else '—' }}</td>
+            <td class="text">{{ f.formula }}
+              {% if s.saved.study %}<small>{{ s.saved.profile.origin_details }}. Нормализация не применяется.</small>
+              {% elif f.rule %}<small>{{ functions[f.rule.kind] }} · {{ f.substitution or f.status }}</small>
+                <small>Частичный охват {{ 'допускается' if f.rule.partial else 'исключён' }}</small>
+              {% endif %}
+              {% if f.metric and f.metric.numerator is not none %}<small>Числитель {{ show(f.metric.numerator) }}, знаменатель {{ show(f.metric.denominator) }}</small>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% for title,r in s.reports.items() %}
+    <details class="card" {% if offline %}open{% endif %}>
+      <summary>{{ title }} набор · индексы, веса и вклады</summary>
+      <p>Для группы K = Σ a, B = Σ (a × балл). Для модели K = Σ (w × K группы), B = Σ (w × B группы). Границы [B, B + 1 − K]. При публикации индекс равен B / K.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Индекс</th><th>Статус</th><th>Баллы</th><th>Вес w</th><th>Полнота K</th><th>B / K → индекс</th><th>Границы</th><th>Вклад в MI</th></tr></thead>
+          <tbody>
+          {% for key in index_names if key!='MI' or r.model %}
+            {% set i=r.model if key=='MI' else r.groups[key] %}
+            <tr><th scope="row">{{ key }}</th><td>{{ status_names[i.status] }}</td>
+              <td>{{ i.count }}/{{ i.total|default(12) }}</td><td>{{ i.weight|default(none)|num }}</td><td>{{ i.k|pct }}</td>
+              <td>{% if i.value is not none %}{{ i.low|num(5) }} / {{ i.k|num(5) }} → {% endif %}<b>{{ i.value|num(5) }}</b></td>
+              <td>[{{ i.low|num(5) }}; {{ i.high|num(5) }}]</td><td>{{ i.contribution|default(none)|num(5) }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p>Исходный вес в MI равен w × a. Эффективный вес равен исходному весу / K. Вклад равен эффективному весу × балл. Прочерк означает отсутствие оценки или вклада.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Код</th><th>Балл</th><th>Вес a</th><th>Эфф. вес группы</th><th>Вклад в группу</th><th>Вес в MI</th><th>Эфф. вес MI</th><th>Вклад в MI</th></tr></thead>
+          <tbody>{% for code in catalog %}{% set row=r.rows[code] %}
+            <tr><th scope="row">{{ code }}
+              <small>{{ admissions[row.reason] if title=='Исходный' else 'Допущено' if row.admitted else 'Исключено' }}</small>
+            </th>
+            {% for key in ['score','weight','group_effective','group_contribution','mi_weight','mi_effective','mi_contribution'] %}<td>{{ row[key]|num(5) }}</td>{% endfor %}
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    </details>
+  {% endfor %}
+</section>
+{% endfor %}

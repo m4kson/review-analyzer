@@ -2,13 +2,16 @@
 {% block title %}Новый расчёт{% endblock %}
 {% block content %}
   <h1>Новый расчёт</h1>
+  {% set origin=fields.get('compare_a') %}
+  {% if origin %}<p>Выберите период B для сравнения с <a href="{{ url_for('comparison',run_id=origin|int) }}">расчётом A №{{ origin }}</a>. После расчёта откроется сравнение.</p>{% endif %}
   <p class="lead">Выберите данные для анализа и проверьте параметры оценки.</p>
   <form method="post" action="{{ url_for('launch_import' if github else 'launch_calculation') }}" class="setup" {% if github %}data-github{% endif %}>
+    {% if origin %}<input type="hidden" name="compare_a" value="{{ origin }}">{% endif %}
     <section class="card source" aria-labelledby="source-title">
       <h2 id="source-title">Источник данных</h2>
       <nav class="switch source-tabs" aria-label="Источник данных">
-        <a href="{{ url_for('new_calculation') }}?source=github" {% if github %}aria-current="page"{% endif %}>Из GitHub</a>
-        <a href="{{ url_for('new_calculation') }}" {% if not github %}aria-current="page"{% endif %}>Готовый снимок</a>
+        <a href="{{ url_for('new_calculation') }}?source=github{% if origin %}&amp;compare_a={{ origin }}&amp;profile_version_id={{ selected.id }}{% endif %}" {% if github %}aria-current="page"{% endif %}>Из GitHub</a>
+        <a href="{{ url_for('new_calculation') }}{% if origin %}?compare_a={{ origin }}&amp;profile_version_id={{ selected.id }}{% endif %}" {% if not github %}aria-current="page"{% endif %}>Готовый снимок</a>
       </nav>
       {% if github %}
         {% include 'partials/github_form.html' %}

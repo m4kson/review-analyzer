@@ -271,71 +271,111 @@ class CalculationService:
         ):
             raise ValueError("Expected a ready PR snapshot")
         with self._sessions.begin() as session:
-            if request_key is not None:
-                # A replacement worker may arrive while a long calculation commits.
-                session.execute(
-                    select(Snapshot.id)
-                    .where(Snapshot.id == snapshot_id)
-                    .with_for_update()
-                )
-                saved = session.scalar(
-                    select(AnalysisRun).where(AnalysisRun.request_key == request_key)
-                )
-                if saved:
-                    if (saved.snapshot_id, saved.profile_version_id, saved.status) != (
-                        snapshot_id,
-                        profile_version_id,
-                        "succeeded",
-                    ):
-                        raise ValueError("Calculation key mismatch")
-                    return saved.id
-            profile = session.get(ProfileVersion, profile_version_id)
-            if profile is None or profile.status != "published":
-                raise ValueError("Expected a published profile version")
-            educational = history.snapshot.origin == "educational"
-            if (
-                educational != (profile.origin == "educational")
-                or "scoring" not in profile.rules
-            ):
-                raise ValueError("Incompatible profile")
-            policy = profile.rules["scoring"]
-            if fields is not None:
-                if educational:
-                    raise ValueError("Fixed educational scores")
-                policy = edited(policy, fields)
-                profile = publish(session, profile, policy)
-            validate(policy)
-            rules = Rules.from_profile(profile)
-            run = AnalysisRun(
-                snapshot_id=snapshot_id,
-                profile_version_id=profile.id,
-                request_key=request_key or uuid4(),
-                engine_version=ENGINE_VERSION,
-                status="running",
-                started_at=func.now(),
+            return self._calculate(
+                session, history, profile_version_id, fields, request_key
             )
-            session.add(run)
-            session.flush()
-            if educational:
-                supplied = history.snapshot.selection_rule["scores"]
-                ctx = None
-                metrics = {
-                    c: Metric(
-                        [], None, 0, None, status="no_observation", reason="educational"
+
+    def recalculate_pair(
+        self, a: int, b: int, profile_version_id: int
+    ) -> tuple[int, int]:
+        """Both new runs and their provenance commit together."""
+        if a == b:
+            raise ValueError("Choose different runs")
+        with self._sessions.begin() as session:
+            results = []
+            for source_id in (a, b):
+                source = session.get(AnalysisRun, source_id)
+                if not source or source.status != "succeeded":
+                    raise ValueError("Run unavailable")
+                history = self._snapshots.get(source.snapshot_id)
+                if history is None or history.snapshot.origin not in (
+                    "github",
+                    "fixture",
+                ):
+                    raise ValueError("Expected a ready PR snapshot")
+                results.append(
+                    self._calculate(
+                        session, history, profile_version_id, source_id=source_id
                     )
-                    for c in CATALOG
-                }
-            else:
-                supplied = None
-                ctx = Context.build(history, rules)
-                metrics = calculate_all(ctx, profile.ru_population)
-            report = aggregate(policy, metrics, supplied)
-            report["policy"] = policy
-            _store(session, run, ctx, profile.ru_population, metrics, report)
-            session.flush()
-            run.status = "succeeded"
-            run.finished_at = func.clock_timestamp()
-            return run.id
+                )
+            return results[0], results[1]
+
+    def _calculate(
+        self,
+        session,
+        history,
+        profile_version_id,
+        fields=None,
+        request_key=None,
+        *,
+        source_id=None,
+    ):
+        snapshot_id = history.snapshot.id
+        if request_key is not None:
+            # A replacement worker may arrive while a long calculation commits.
+            session.execute(
+                select(Snapshot.id).where(Snapshot.id == snapshot_id).with_for_update()
+            )
+            saved = session.scalar(
+                select(AnalysisRun).where(AnalysisRun.request_key == request_key)
+            )
+            if saved:
+                if (saved.snapshot_id, saved.profile_version_id, saved.status) != (
+                    snapshot_id,
+                    profile_version_id,
+                    "succeeded",
+                ):
+                    raise ValueError("Calculation key mismatch")
+                return saved.id
+        profile = session.get(ProfileVersion, profile_version_id)
+        if profile is None or profile.status != "published":
+            raise ValueError("Expected a published profile version")
+        educational = history.snapshot.origin == "educational"
+        if (
+            educational != (profile.origin == "educational")
+            or "scoring" not in profile.rules
+        ):
+            raise ValueError("Incompatible profile")
+        policy = profile.rules["scoring"]
+        if fields is not None:
+            if educational:
+                raise ValueError("Fixed educational scores")
+            policy = edited(policy, fields)
+            profile = publish(session, profile, policy)
+        validate(policy)
+        rules = Rules.from_profile(profile)
+        run = AnalysisRun(
+            snapshot_id=snapshot_id,
+            profile_version_id=profile.id,
+            request_key=request_key or uuid4(),
+            engine_version=ENGINE_VERSION,
+            status="running",
+            started_at=func.now(),
+        )
+        session.add(run)
+        session.flush()
+        if educational:
+            supplied = history.snapshot.selection_rule["scores"]
+            ctx = None
+            metrics = {
+                c: Metric(
+                    [], None, 0, None, status="no_observation", reason="educational"
+                )
+                for c in CATALOG
+            }
+        else:
+            supplied = None
+            ctx = Context.build(history, rules)
+            metrics = calculate_all(ctx, profile.ru_population)
+        report = aggregate(policy, metrics, supplied)
+        report["policy"] = policy
+        if source_id is not None:
+            report["source_run_id"] = source_id
+        _store(session, run, ctx, profile.ru_population, metrics, report)
+        session.flush()
+        run.status = "succeeded"
+        run.finished_at = func.clock_timestamp()
+        return run.id
 
     def get(self, run_id: int, *, for_metric: str | None = None) -> Calculation | None:
         """Load a run, optionally limiting evidence to the requested web panel.

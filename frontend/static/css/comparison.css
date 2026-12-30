@@ -1,0 +1,69 @@
+.offline {
+  --background:#f4f8fc; --surface:white; --text:#122945; --secondary:#455f7c;
+  --action:#185bcc; --highlight:#e4f0ff; --line:#d8e4ef; --radius:14px;
+  margin: 0; background:var(--background); color:var(--text); font:16px/1.5 Inter, system-ui, sans-serif;
+}
+.offline main { margin:auto; max-width:1100px; padding:24px; }
+.offline .card { padding:20px; background:white; border-radius:14px; min-width:0; }
+.offline :is(h1,h2,p,dd) {margin:0}
+.offline .comparison { overflow-wrap:anywhere; }
+.comparison { font-variant-numeric:tabular-nums; min-width:0; }
+.compare-title, .run-card header, .run-card h2, .choose-b h2, .index-summary, .download, .choose-form {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+}
+.compare-title, .run-card header {justify-content:space-between}
+.compare-cards {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:18px 0 12px}
+.run-card, .choose-b {display:flex; flex-direction:column; gap:10px;}
+.comparison p, .comparison dl, .comparison form, .comparison .card {font-size:14px;}
+.comparison h2 {font-size:20px; line-height:28px;}
+.comparison small {display:block; color:var(--secondary); font-size:12px; font-weight:450;}
+.comparison dl {display:grid; grid-template-columns:minmax(105px,32%) 1fr; gap:4px 12px; margin:0;}
+.comparison dt, .comparison p {color:var(--secondary);}
+.comparison .letter {color:var(--action); background:var(--highlight); display:inline-grid; place-content:center; width:34px; height:34px; border-radius:9px; font-size:17px;}
+.index-summary {margin-top:auto; padding-top:12px; border-top:1px solid var(--line);}
+.index-summary b {font-size:22px; color:var(--action); letter-spacing:-.02em;}
+.comparison .download {padding:14px 20px; margin:12px 0 18px;}
+.comparison .download label {display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-right:auto; font-weight:600;}
+.comparison select {display:block; border:1px solid var(--line); background:white; padding:8px 10px; height:40px; border-radius:8px; max-width:100%; min-width:0;}
+.comparison .choose-form select { flex:1 1 200px; width:0; }
+.choose-b .choose-form {margin-top:12px;}
+.comparison .card.replace-b {padding:12px 22px;}
+.comparison .replace-b a {display:inline-block; margin:14px 20px 4px 0;}
+.comparison summary {cursor:pointer; color:var(--action); font-weight:600;}
+.comparison details[open] summary {margin-bottom:12px;}
+.comparison .compare-note {background:var(--highlight); border-radius:var(--radius); padding:18px 22px;}
+.comparison .compare-note.warning {background:#fff5e3; color:#744511;}
+.comparison .warning p {color:#644019;}
+.comparison section:not(.choose-b) {margin-top:24px;}
+.comparison section > p, .comparison details, .comparison details p, .comparison details form {margin-top:8px;}
+.comparison .audit .card {padding:16px 20px;}
+.comparison .table-wrap {margin:12px 0; overflow-x:auto; background:var(--surface); border-radius:var(--radius);}
+.comparison table {width:100%; border-collapse:collapse; text-align:right; font-size:14px; min-width:820px;}
+.comparison :is(td,th) {padding:12px; vertical-align:top; max-width:190px; text-align:right; border:0; border-bottom:1px solid var(--line); overflow-wrap:anywhere;}
+.comparison thead th {font-size:13px; font-weight:550; color:var(--secondary); background:var(--background); vertical-align:bottom;}
+.comparison :is(th:first-child,.text) {text-align:left;}
+.comparison tbody th, .comparison .delta {font-weight:650; color:var(--action);}
+.comparison tbody tr:hover {background:var(--highlight);}
+.comparison tbody tr:last-child > * {border-bottom:0;}
+.comparison tbody .text {font-size:13px; min-width:150px; max-width:260px;}
+.comparison .audit table {font-size:13px;}
+.comparison .shift { color:var(--action); font-weight:600; }
+@media (max-width:1060px) {
+  .compare-cards {grid-template-columns:1fr;}
+  .comparison .download label {width:100%;}
+  .comparison .download select {flex:1;}
+}
+@media print {
+  @page {size:A4 landscape; margin:10mm;}
+  .offline, .offline .comparison * {font-size:9pt; color:#152c44;}
+  .offline main, .offline .card {padding:0;}
+  .offline h1 {font-size:17pt;}
+  .offline .comparison h2 {font-size:13pt;}
+  .offline .comparison .table-wrap {overflow:visible;}
+  .offline .comparison table {min-width:0;}
+  .offline .comparison :is(td,th,small) {font-size:8pt; padding:3pt; min-width:0;}
+  .offline .comparison :is(tr,.run-card) {break-inside:avoid;}
+  .offline .comparison :is(summary,h2) {break-after:avoid;}
+  .offline .compare-cards {grid-template-columns:1fr 1fr;}
+  .offline .audit {break-before:page;}
+}

@@ -32,6 +32,23 @@ MISSING = ("DDR", "BER", "RB", "RC")
 
 
 def seed(engine):
+    return seed_scores(
+        engine,
+        "MI-article",
+        "Учебные данные",
+        "Готовые баллы таблицы 6 статьи «Модель зрелости процесса code review»",
+        [
+            ("article-v1-A", "А · Все баллы", SCORES),
+            (
+                "article-v1-B",
+                "Б · Четыре искусственных пропуска",
+                {**SCORES, **dict.fromkeys(MISSING)},
+            ),
+        ],
+    )
+
+
+def seed_scores(engine, family_name, title, source, examples):
     service = CalculationService(engine)
     default = service.default_profile_version_id()
     with Session(engine) as session, session.begin():
@@ -40,20 +57,20 @@ def seed(engine):
             select(ProfileVersion)
             .join(EvaluationProfile)
             .where(
-                EvaluationProfile.name == "MI-article",
+                EvaluationProfile.name == family_name,
                 ProfileVersion.version_number == 1,
             )
         )
         if not version:
-            family = EvaluationProfile(name="MI-article")
+            family = EvaluationProfile(name=family_name)
             session.add(family)
             session.flush()
             version = ProfileVersion(
                 profile_id=family.id,
                 version_number=1,
-                display_name="Учебные данные",
+                display_name=title,
                 origin="educational",
-                origin_details="Готовые баллы таблицы 6 статьи «Модель зрелости процесса code review»",
+                origin_details=source,
                 methodology_version=base.methodology_version,
                 status="published",
                 published_at=func.now(),
@@ -69,11 +86,7 @@ def seed(engine):
             session.flush()
         pid = version.id
         ids = []
-        for key, label, missing in [
-            ("A", "А · Все баллы", ()),
-            ("B", "Б · Четыре искусственных пропуска", MISSING),
-        ]:
-            selector = f"article-v1-{key}"
+        for selector, label, scores in examples:
             snapshot = session.scalar(
                 select(Snapshot).where(
                     Snapshot.origin == "educational",
@@ -86,7 +99,7 @@ def seed(engine):
                     origin="educational",
                     selection_kind="educational",
                     selector_version=selector,
-                    selection_rule={"scores": {**SCORES, **dict.fromkeys(missing)}},
+                    selection_rule={"scores": scores},
                     educational_source=label,
                     status="ready",
                     finalized_at=func.now(),

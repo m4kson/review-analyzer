@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+  <title>Ревью · {{ 'Сравнение' if cmp else 'Расчёт' }} №{{ sides[0].saved.run.id }}{% if cmp %} и №{{ cmp.b.run.id }}{% endif %}</title>
+  <style>{{ css|safe }}</style>
+</head>
+<body class="offline">
+<main class="comparison">
+  <h1>Ревью · {{ 'Сравнение расчётов' if cmp else 'Отчёт по расчёту' }}</h1>
+  <div class="compare-cards">{% include 'partials/selection_cards.html' %}</div>
+  {% if cmp %}{% include 'partials/dynamics.html' %}{% endif %}
+  {% include 'partials/report_audit.html' %}
+</main>
+</body>
+</html>

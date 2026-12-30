@@ -26,6 +26,8 @@ if (editor) {
       return;
     }
     const params = new URLSearchParams({profile_version_id: selector.value});
+    const origin = selector.form.elements.namedItem("compare_a");
+    if (origin) params.set("compare_a", origin.value);
     const snapshot = document.querySelector("[name=snapshot_id]:checked");
     if (snapshot) params.set("snapshot_id", snapshot.value);
     location.assign("?" + params);

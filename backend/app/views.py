@@ -15,6 +15,26 @@ from app.services.profiles import FIELDS, GROUPS, KINDS, UNITS, number
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 templates = Jinja2Templates(directory=FRONTEND_DIR / "templates")
 
+SOURCE_LABELS = {
+    "team_roster": "Состав команды",
+    "defects": "Дефекты",
+    "line_log": "Просмотр строк",
+    "pr_listing": "Список PR",
+    "timeline": "Хронология",
+    "detail": "Карточка PR",
+    "reviews": "Ревью",
+    "review_comments": "Построчные комментарии",
+    "issue_comments": "Общие комментарии",
+    "commits": "Коммиты",
+    "assignments": "Назначения",
+    "queue_history": "Очередь",
+    "save_pr": "Сохранение PR",
+    "codecov": "Получение отчётов Codecov",
+    "publish": "Публикация снимка",
+    "calculate": "Расчёт метрик и MI",
+    "done": "Расчёт готов",
+}
+
 REASONS = {
     "verified_pair": "Сопоставимая пара отчётов",
     "first_response": "Первый учтённый отклик",
@@ -528,7 +548,7 @@ templates.env.globals.update(
         "partial_excluded": "Профиль исключает частичный охват",
         "unknown_coverage": "Не подтверждён охват",
         "missing": "Нет исходного значения",
-        "supplied": "Готовый балл из статьи",
+        "supplied": "Готовый балл учебного набора",
         "withheld": "Искусственный пропуск",
     },
 )

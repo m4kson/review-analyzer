@@ -80,7 +80,7 @@
               <td class="metric-status" data-admitted="{{ r.admitted|int }}">
                 {% if not r.admitted %}<span class="missing">{{ row.status if r.reason=='missing' else admissions[r.reason] }}</span>{% endif %}
                 {% if row.code=='TCI' and not study and r.admitted %}<small>{{ row.status }}</small>{% endif %}
-                {% if study %}{{ 'Таблица 6' if r.admitted }}{% else %}<div>{{ row.coverage }}</div>{% endif %}
+                {% if study %}{{ ('Таблица 6' if result.snapshot.selector_version.startswith('article-') else 'Учебный балл') if r.admitted }}{% else %}<div>{{ row.coverage }}</div>{% endif %}
               </td>
               {% else %}
               <td class="metric-coverage"><span class="mobile-label">Охват</span>{{ row.coverage }}</td>
